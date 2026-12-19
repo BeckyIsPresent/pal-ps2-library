@@ -2,6 +2,7 @@
 
 A Steam-style browser for PAL PlayStation 2 games with English support. Search, filter by genre, year,
 players and publisher, look at screenshots, and mark games you want, own or have played.
+Quick sort shows one undecided game at a time, so you can get through the list quickly.
 
 ## Use it
 

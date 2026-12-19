@@ -228,12 +228,57 @@
   const route = () => show(decodeURIComponent(location.hash.slice(1)));
   const leave = () => { if (location.hash) history.pushState(null, "", location.pathname + location.search); };
 
+  // ---- quick sort: the undecided games in the current list, one at a time
+  const sorter = $("sorter");
+  let queue = [], at = 0, changed = false;
+  function sortShow() {
+    const g = queue[at], n = (x) => x.toLocaleString("en-GB");
+    $("sortcount").textContent = g ? `Game ${n(at + 1)} of ${n(queue.length)}` : "";
+    $("sortgame").innerHTML = g ? `<div class="sortcover">${cover(g, true)}</div>
+      <div><h2>${esc(g.title)}</h2>
+        <p class="meta">${score(g)}${esc([g.year || "", g.genres.join(", "), g.dev, g.playersText].filter(Boolean).join(" · ") || g.id)}</p>
+        ${g.desc ? `<p class="desc">${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more</a></p>` : ""}
+        ${g.shots.length ? `<div class="shots">${sample(g).map((s) => `<img alt="" src="${esc(s)}">`).join("")}</div>${credit(g)}` : `<p class="meta">No screenshots available.</p>`}
+      </div>` : `<div class="sortend"><h2>${queue.length ? "That’s all of them" : "Nothing left to sort here"}</h2>
+        <p>${queue.length ? "You’ve reached the end. Any games you skipped will come up again next time." : "Every game in this list already has a pick, or no games match your filters."}</p></div>`;
+    $("sortgame").scrollTop = 0;
+    for (const b of sorter.querySelectorAll(".sortbar button")) {
+      const k = b.dataset.sort;
+      b.disabled = k === "back" ? !at : !g;
+      if (k in PICKS) b.setAttribute("aria-pressed", !!g && has(k, g.id));
+    }
+    const next = queue[at + 1]; // fetch the next game's pictures early
+    if (next) for (const s of [`${COVERS}${next.serials[0]}.jpg`, ...sample(next)]) new Image().src = s;
+  }
+  function sortDo(k) {
+    if (k === "open") {
+      queue = shown.filter((g) => !picked(g.id)); at = 0; changed = false;
+      sortShow(); sorter.showModal(); return;
+    }
+    if (k === "close") { sorter.close(); return; }
+    if (k === "back") { if (!at) return; at--; }
+    else {
+      const g = queue[at];
+      if (!g) return;
+      if (k in PICKS && !has(k, g.id)) { toggle(k, g.id); changed = true; }
+      at++;
+    }
+    sortShow();
+  }
+  sorter.addEventListener("close", () => { if (changed) apply(); });
+  sorter.addEventListener("keydown", (e) => {
+    const k = { 1: "nostalgia", 2: "cool", 3: "no", ArrowLeft: "back", ArrowRight: "skip" }[e.key];
+    if (!k || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault(); sortDo(k);
+  });
+
   // ---- events ------------------------------------------------------------
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button, a");
     if (!b) { if (e.target === dlg) dlg.close(); return; }
     const d = b.dataset;
-    if (d.id) location.hash = d.id;
+    if (d.sort) sortDo(d.sort);
+    else if (d.id) location.hash = d.id;
     else if (d.toggle || d.undo) {
       const id = d.game || d.undo;
       toggle(d.toggle || "no", id); counts();

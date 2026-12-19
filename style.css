@@ -99,6 +99,26 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .vinted { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border: 1px solid #007782; border-radius: 6px; background: #007782; color: #fff; font-weight: 600; text-decoration: none; }
 .vinted:hover { border-color: #fff; }
 .lists .vinted { min-height: 44px; }
+#sorter { position: fixed; inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; border-radius: 0; overflow: hidden; }
+#sorter::backdrop { background: var(--bg); }
+html:has(#sorter[open]) { overflow: hidden; }
+#sorter[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.sorthead { display: flex; align-items: center; justify-content: space-between; padding: 10px max(3vw, 16px); border-bottom: 1px solid var(--line); }
+.sorthead p { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#sortgame { overflow-y: auto; display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); gap: 32px; align-content: start; width: 100%; max-width: 1200px; margin: 0 auto; padding: 26px max(3vw, 16px); }
+#sortgame h2 { font-size: clamp(26px, 4vw, 42px); line-height: 1.08; margin: 0 0 8px; overflow-wrap: anywhere; }
+#sortgame .meta { color: var(--soft); margin: 0 0 14px; }
+#sortgame .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 760px; }
+.sortend { grid-column: 1 / -1; text-align: center; padding: 12vh 0; font-size: 18px; }
+.sortbar { display: grid; grid-template-columns: repeat(3, minmax(0, 2fr)) repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 1200px; margin: 0 auto; padding: 12px max(3vw, 16px) 16px; }
+.sortbar button { min-height: 56px; padding: 4px 8px; font-size: 18px; line-height: 1.15; font-weight: 600; }
+.sortbar button:disabled { opacity: .4; cursor: default; }
+.sortbar [data-sort=nostalgia], .sortbar [data-sort=cool] { border-color: #6c3; }
+.sortbar [data-sort=no] { border-color: #ff6b6b; }
+.sortbar [data-sort=nostalgia][aria-pressed=true], .sortbar [data-sort=cool][aria-pressed=true] { background: #6c3; color: #111; }
+.sortbar [data-sort=no][aria-pressed=true] { background: #ff6b6b; color: #111; }
+kbd { font: inherit; font-size: 14px; font-weight: 400; opacity: .75; margin-left: 6px; }
+@media (hover: none) { kbd { display: none; } }
 .prices, .row .prices { font-size: 15px; color: var(--soft); }
 .note { background: var(--panel); border-radius: 6px; padding: 12px 14px; margin: 0 0 18px; }
 footer { padding: 24px max(3vw, 16px) 40px; background: var(--panel); color: var(--soft); }
@@ -124,4 +144,9 @@ footer p { margin: 0; max-width: 75ch; }
   .row .picks button { min-height: 40px; font-size: 14px; }
   .row .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   dl { grid-template-columns: 100px minmax(0, 1fr); }
+  #sortgame { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 16px; }
+  .sortcover { width: 110px; }
+  .sortbar { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .sortbar button { grid-column: span 2; font-size: 16px; }
+  .sortbar [data-sort=back], .sortbar [data-sort=skip] { grid-column: span 3; min-height: 44px; }
 }

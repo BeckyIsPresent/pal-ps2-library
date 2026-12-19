@@ -7,7 +7,7 @@
 <meta name="claude:search" content="A Steam-style browser for PAL PlayStation 2 games with English support. Search and filter by genre, year, players and features, open a game for screenshots and details, and mark games you want, own or have played. Dark indigo page with a cover grid.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=d69d3200">
+<link rel="stylesheet" href="style.css?v=4a4192d3">
 </head>
 <body>
 <header class="top">
@@ -50,6 +50,7 @@
       <div class="views" role="group" aria-label="View">
         <button type="button" data-view="grid">Grid</button><button type="button" data-view="list">List</button>
       </div>
+      <button type="button" data-sort="open">Quick sort</button>
       <button type="button" id="random">Surprise me</button>
       <label>Sort <select id="sort">
         <option value="title">Title</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="score">Highest Metacritic score</option>
@@ -72,7 +73,19 @@
 
 <dialog id="game" aria-label="Game details"></dialog>
 
+<dialog id="sorter" aria-label="Quick sort">
+  <div class="sorthead"><p id="sortcount"></p><button type="button" data-sort="close">Done</button></div>
+  <div id="sortgame" aria-live="polite"></div>
+  <div class="sortbar">
+    <button type="button" data-sort="nostalgia">Want (Nostalgia) <kbd>1</kbd></button>
+    <button type="button" data-sort="cool">Want (Cool) <kbd>2</kbd></button>
+    <button type="button" data-sort="no">Don’t Want <kbd>3</kbd></button>
+    <button type="button" data-sort="back">Back <kbd>←</kbd></button>
+    <button type="button" data-sort="skip">Skip <kbd>→</kbd></button>
+  </div>
+</dialog>
+
 <script src="data/games.js?v=c9a5f9f1"></script>
-<script src="app.js?v=40e95ec2"></script>
+<script src="app.js?v=9b77c7e3"></script>
 </body>
 </html>
