@@ -54,7 +54,6 @@
   };
   const alpha = (m) => [...m].sort((a, b) => a[0].localeCompare(b[0]));
   options("genre", "Any", alpha(tally((g) => g.genres)));
-  options("lang", "Any", alpha(tally((g) => g.langs.filter((l) => l !== "English"))));
   options("pub", "Any", alpha(tally((g) => g.pub)).filter(([, n]) => n > 2));
   const years = [...tally((g) => g.year).keys()].sort();
   options("y0", "Any", years.map((y) => [y])); options("y1", "Any", years.map((y) => [y]));
@@ -85,7 +84,7 @@
       </div></article>`;
 
   let list = "", shown = [], drawn = 0;
-  const FIELDS = ["genre", "players", "y0", "y1", "lang", "pub", "nous", "full"];
+  const FIELDS = ["genre", "players", "y0", "y1", "pub", "nous", "full"];
   const val = (id) => ($(id).type === "checkbox" ? $(id).checked : $(id).value);
 
   function apply() {
@@ -97,7 +96,7 @@
       (!f.genre || g.genres.includes(f.genre)) &&
       (!f.players || (f.players === "1" ? g.players === 1 : g.players >= +f.players)) &&
       (!f.y0 || (g.year && g.year >= +f.y0)) && (!f.y1 || (g.year && g.year <= +f.y1)) &&
-      (!f.lang || g.langs.includes(f.lang)) && (!f.pub || g.pub === f.pub) &&
+      (!f.pub || g.pub === f.pub) &&
       (!f.nous || g.noUS) && (!f.full || g.full));
     const sort = $("sort").value;
     const title = (a, b) => a.title.localeCompare(b.title, "en", { numeric: true });
