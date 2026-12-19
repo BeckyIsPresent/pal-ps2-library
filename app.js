@@ -101,11 +101,20 @@
         ${g.shots.length ? `<button class="shots" data-id="${g.id}" tabindex="-1" aria-hidden="true">${sample(g).map((s) => `<img alt="" loading="lazy" src="${esc(s)}">`).join("")}</button>${credit(g)}` : ""}
         ${prices(g)}
         <div class="actions"><button class="wish" data-toggle="wish" data-game="${g.id}" aria-pressed="${has("wish", g.id)}" aria-label="Wishlist: ${esc(g.title)}">Wishlist</button>${vinted(g)}</div>
-      </div></article>`;
+      </div>
+      <p class="note">${esc(g.title)} is hidden. <button data-undo="${g.id}" aria-label="Undo hiding ${esc(g.title)}">Undo</button></p></article>`;
 
   let list = "", shown = [], drawn = 0;
-  const FIELDS = ["genre", "players", "y0", "y1", "pub", "mine", "nous", "full"];
+  const FIELDS = ["genre", "players", "y0", "y1", "pub", "mine", "nous", "full", "showno"];
   const val = (id) => ($(id).type === "checkbox" ? $(id).checked : $(id).value);
+
+  // Don't Want games are left out of the main list, unless asked for. Personal lists always show everything in them.
+  const hiding = () => !list && !val("showno") && val("mine") !== "no";
+  let hidden = 0;
+  const count = () => {
+    const n = (x) => x.toLocaleString("en-GB"), left = hiding() ? shown.filter((g) => !has("no", g.id)).length : shown.length;
+    $("count").textContent = `${n(left)} ${left === 1 ? "game" : "games"}${hidden ? ` (${n(hidden)} hidden)` : ""}`;
+  };
 
   function apply() {
     const f = Object.fromEntries(FIELDS.map((k) => [k, val(k)]));
@@ -119,6 +128,9 @@
       (!f.pub || g.pub === f.pub) &&
       (!f.mine || (f.mine === "none" ? !picked(g.id) : picked(g.id) === f.mine)) &&
       (!f.nous || g.noUS) && (!f.full || g.full));
+    const all = shown.length;
+    if (hiding()) shown = shown.filter((g) => !has("no", g.id));
+    hidden = all - shown.length;
     const sort = $("sort").value;
     const title = (a, b) => a.title.localeCompare(b.title, "en", { numeric: true });
     shown.sort(sort === "title" ? title : sort === "score" ? (a, b) => (b.mc || 0) - (a.mc || 0) || title(a, b) : (a, b) => {
@@ -126,7 +138,7 @@
       const d = (a.date || "").localeCompare(b.date || "");
       return (sort === "new" ? -d : d) || title(a, b);
     });
-    $("count").textContent = `${shown.length.toLocaleString("en-GB")} ${shown.length === 1 ? "game" : "games"}`;
+    count();
     $("random").disabled = !shown.length;
     $("grid").innerHTML = ""; drawn = 0;
     $("grid").className = view;
@@ -134,6 +146,7 @@
     if (!shown.length) {
       $("grid").innerHTML = `<p class="empty">${!games.length ? "No data yet. Run “python crawl.py” to build data/games.js, then reload."
         : list && !saved[list].length ? `Your ${LISTS[list].toLowerCase()} list is empty. Open a game to add it.`
+        : hidden ? "Every match is marked Don’t Want. Tick “Show Don’t Want games” to see them."
         : "No games match. Try removing a filter."}</p>`;
     }
     draw(); progress();
@@ -219,10 +232,19 @@
     if (!b) { if (e.target === dlg) dlg.close(); return; }
     const d = b.dataset;
     if (d.id) location.hash = d.id;
-    else if (d.toggle) { 
-      toggle(d.toggle, d.game); counts();
+    else if (d.toggle || d.undo) {
+      const id = d.game || d.undo;
+      toggle(d.toggle || "no", id); counts();
       // the same game can have a button in the list and on its page
-      for (const x of document.querySelectorAll(`[data-toggle][data-game="${d.game}"]`)) x.setAttribute("aria-pressed", has(x.dataset.toggle, d.game));
+      for (const x of document.querySelectorAll(`[data-toggle][data-game="${id}"]`)) x.setAttribute("aria-pressed", has(x.dataset.toggle, id));
+      // shrink the row to an Undo line instead of redrawing, so you keep your place
+      const el = b.closest(".row");
+      if (el && hiding() && el.classList.contains("gone") !== has("no", id)) {
+        const gone = el.classList.toggle("gone");
+        hidden += gone ? 1 : -1;
+        count(); progress();
+        el.querySelector(gone ? "[data-undo]" : "[data-toggle=no]").focus({ preventScroll: true });
+      }
     }
     else if (d.shot) {
       dlg.querySelector(".big img").src = d.shot;
@@ -232,7 +254,10 @@
       try { localStorage.setItem(VIEW, view); } catch { /* this visit only */ }
     } else if (b.matches(".close")) dlg.close();
     else if ("list" in d) { list = d.list; counts(); apply(); }
-    else if (b.id === "random") location.hash = shown[Math.floor(Math.random() * shown.length)].id;
+    else if (b.id === "random") {
+      const pool = hiding() ? shown.filter((g) => !has("no", g.id)) : shown;
+      if (pool.length) location.hash = pool[Math.floor(Math.random() * pool.length)].id;
+    }
     else if (b.id === "clear" || b.id === "home") {
       e.preventDefault(); $("form").reset();
       if (b.id === "home") { $("q").value = ""; list = ""; counts(); }

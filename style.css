@@ -58,6 +58,11 @@ main { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; pa
 .row .wish[aria-pressed=true] { background: var(--blue); border-color: var(--blue); }
 .row .meta { color: var(--soft); }
 .row .thumb { display: block; width: 100%; }
+.row .note { display: none; }
+.row.gone { display: block; padding: 12px 0; }
+.row.gone > * { display: none; }
+.row.gone .note { display: block; margin: 0; max-width: none; color: var(--soft); }
+.row .note button { min-height: 40px; padding: 0 8px; text-decoration: underline; }
 .picks { display: grid; gap: 6px; margin-top: 10px; }
 .row .picks button { min-height: 36px; padding: 5px 6px; font-size: 15px; line-height: 1.15; text-align: center; background: var(--panel); border: 1px solid var(--line); }
 .row .picks button:hover { border-color: var(--soft); }
