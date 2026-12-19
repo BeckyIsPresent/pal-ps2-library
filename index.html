@@ -7,7 +7,7 @@
 <meta name="claude:search" content="A Steam-style browser for PAL PlayStation 2 games with English support. Search and filter by genre, year, players and features, open a game for screenshots and details, and keep wishlist, owned and played lists. Dark indigo page with a cover grid.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=f423e9e0">
+<link rel="stylesheet" href="style.css?v=fe1ea22b">
 </head>
 <body>
 <header class="top">
@@ -35,6 +35,10 @@
         <label>To <select id="y1"></select></label>
       </div>
       <label>Publisher <select id="pub"></select></label>
+      <label>My picks <select id="mine">
+        <option value="">Any</option><option value="nostalgia">Want (Nostalgia)</option><option value="cool">Want (Cool)</option>
+        <option value="no">Don’t Want</option><option value="none">Not decided yet</option>
+      </select></label>
       <label class="check"><input type="checkbox" id="nous"> No US release found</label>
       <label class="check"><input type="checkbox" id="full"> Has full details</label>
       <button type="button" id="clear">Clear filters</button>
@@ -69,6 +73,6 @@
 <dialog id="game" aria-label="Game details"></dialog>
 
 <script src="data/games.js?v=c9a5f9f1"></script>
-<script src="app.js?v=25a2686c"></script>
+<script src="app.js?v=9c702174"></script>
 </body>
 </html>

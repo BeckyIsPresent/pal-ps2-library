@@ -22,12 +22,16 @@
   // ---- saved lists -------------------------------------------------------
   const KEY = "pal-ps2-lists";
   const LISTS = { wish: "Wishlist", own: "Owned", done: "Played" };
+  const PICKS = { nostalgia: "Want (Nostalgia)", cool: "Want (Cool)", no: "Don’t Want" }; // one per game
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* storage unavailable or corrupt */ }
-  for (const k in LISTS) saved[k] = [...new Set((Array.isArray(saved[k]) ? saved[k] : []).map((s) => byId.get(s)?.id || s))];
+  for (const k in { ...LISTS, ...PICKS }) saved[k] = [...new Set((Array.isArray(saved[k]) ? saved[k] : []).map((s) => byId.get(s)?.id || s))];
   const has = (list, id) => saved[list].includes(id);
+  const picked = (id) => Object.keys(PICKS).find((k) => has(k, id)) || "";
   function toggle(list, id) {
-    saved[list] = has(list, id) ? saved[list].filter((x) => x !== id) : [...saved[list], id];
+    const on = has(list, id);
+    for (const k of list in PICKS ? Object.keys(PICKS) : [list]) saved[k] = saved[k].filter((x) => x !== id);
+    if (!on) saved[list] = [...saved[list], id];
     try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* keep in memory */ }
   }
 
@@ -89,7 +93,8 @@
     return (g.sample = [...lead, ...rest].slice(0, 4));
   };
   const row = (g) => `<article class="row">
-      <button class="thumb" data-id="${g.id}" tabindex="-1" aria-hidden="true">${cover(g)}</button>
+      <div class="left"><button class="thumb" data-id="${g.id}" tabindex="-1" aria-hidden="true">${cover(g)}</button>
+        <div class="picks" role="group" aria-label="Do you want ${esc(g.title)}?">${Object.entries(PICKS).map(([k, n]) => `<button data-toggle="${k}" data-game="${g.id}" aria-pressed="${has(k, g.id)}">${n}</button>`).join("")}</div></div>
       <div><h3><button data-id="${g.id}">${esc(g.title)}</button></h3>
         <p class="meta">${score(g)}${esc([g.year || "", g.genres.join(", "), g.dev, g.playersText].filter(Boolean).join(" · ") || g.id)}</p>
         ${g.desc ? `<p>${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more</a></p>` : `<p class="meta">No description available.</p>`}
@@ -99,7 +104,7 @@
       </div></article>`;
 
   let list = "", shown = [], drawn = 0;
-  const FIELDS = ["genre", "players", "y0", "y1", "pub", "nous", "full"];
+  const FIELDS = ["genre", "players", "y0", "y1", "pub", "mine", "nous", "full"];
   const val = (id) => ($(id).type === "checkbox" ? $(id).checked : $(id).value);
 
   function apply() {
@@ -112,6 +117,7 @@
       (!f.players || (f.players === "1" ? g.players === 1 : g.players >= +f.players)) &&
       (!f.y0 || (g.year && g.year >= +f.y0)) && (!f.y1 || (g.year && g.year <= +f.y1)) &&
       (!f.pub || g.pub === f.pub) &&
+      (!f.mine || (f.mine === "none" ? !picked(g.id) : picked(g.id) === f.mine)) &&
       (!f.nous || g.noUS) && (!f.full || g.full));
     const sort = $("sort").value;
     const title = (a, b) => a.title.localeCompare(b.title, "en", { numeric: true });
@@ -216,7 +222,7 @@
     else if (d.toggle) { 
       toggle(d.toggle, d.game); counts();
       // the same game can have a button in the list and on its page
-      for (const x of document.querySelectorAll(`[data-toggle="${d.toggle}"][data-game="${d.game}"]`)) x.setAttribute("aria-pressed", has(d.toggle, d.game));
+      for (const x of document.querySelectorAll(`[data-toggle][data-game="${d.game}"]`)) x.setAttribute("aria-pressed", has(x.dataset.toggle, d.game));
     }
     else if (d.shot) {
       dlg.querySelector(".big img").src = d.shot;
@@ -242,7 +248,7 @@
   let timer; $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(apply, 120); });
   addEventListener("claude:export", (e) => e.detail.setRows("#grid", games.map((g) => ({
     Title: g.title, Serials: g.serials.join(", "), Genre: g.genre || "", Developer: g.dev || "", Publisher: g.pub || "",
-    Released: g.date || "", Languages: g.langs.join(", "), Lists: Object.keys(LISTS).filter((k) => has(k, g.id)).map((k) => LISTS[k]).join(", "), Link: g.url || "",
+    Released: g.date || "", Languages: g.langs.join(", "), Lists: Object.keys(LISTS).filter((k) => has(k, g.id)).map((k) => LISTS[k]).join(", "), "My pick": PICKS[picked(g.id)] || "", Link: g.url || "",
   }))));
 
   if (matchMedia("(max-width: 860px)").matches) $("filters").open = false;

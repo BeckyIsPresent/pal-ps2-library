@@ -57,7 +57,12 @@ main { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; pa
 .row .wish:hover { border-color: var(--soft); }
 .row .wish[aria-pressed=true] { background: var(--blue); border-color: var(--blue); }
 .row .meta { color: var(--soft); }
-.row .thumb { align-self: start; }
+.row .thumb { display: block; width: 100%; }
+.picks { display: grid; gap: 6px; margin-top: 10px; }
+.row .picks button { min-height: 36px; padding: 5px 6px; font-size: 15px; line-height: 1.15; text-align: center; background: var(--panel); border: 1px solid var(--line); }
+.row .picks button:hover { border-color: var(--soft); }
+.row .picks button[aria-pressed=true] { background: #6c3; border-color: #6c3; color: #111; font-weight: 600; }
+.row .picks button[data-toggle=no][aria-pressed=true] { background: #ff6b6b; border-color: #ff6b6b; }
 .row .shots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .card { display: block; text-align: left; background: none; border: 0; padding: 0; min-height: 0; border-radius: 4px; }
 .card strong { display: block; margin-top: 10px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
@@ -114,6 +119,7 @@ footer p { margin: 0; max-width: 75ch; }
   .row { grid-template-columns: 92px minmax(0, 1fr); gap: 14px; }
   .row h3 { font-size: 20px; }
   .row .cover span { font-size: 13px; }
+  .row .picks button { min-height: 40px; font-size: 14px; }
   .row .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   dl { grid-template-columns: 100px minmax(0, 1fr); }
 }
