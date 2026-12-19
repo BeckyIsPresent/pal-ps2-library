@@ -23,6 +23,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 
 BASE = "https://psxdatacenter.com/psx2/"
+SNAPS = "https://api.github.com/repos/libretro-thumbnails/Sony_-_PlayStation_2/git/trees/"
 DELAY = 1.0  # seconds between requests; it is a volunteer-run site, keep this polite
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / "cache"
@@ -82,6 +83,26 @@ def fetch(path):
     part.replace(file)
     time.sleep(DELAY)
     return body, True
+
+
+def snap_list(download=True):
+    """File names of the gameplay images in the libretro-thumbnails repo (the images themselves load live)."""
+    file = CACHE / "libretro_snaps.json"
+    if not file.exists():
+        if not download:
+            return []
+
+        def tree(ref):
+            req = urllib.request.Request(SNAPS + ref, headers={"User-Agent": "pal-ps2-library"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.load(r)["tree"]
+
+        folder = next(t["sha"] for t in tree("master") if t["path"] == "Named_Snaps")
+        # mode 120000 is a link to another file, which does not load as an image
+        names = [t["path"] for t in tree(folder) if t["path"].endswith(".png") and t["mode"] != "120000" and t.get("size", 0) > 2000]
+        CACHE.mkdir(exist_ok=True)
+        file.write_text(json.dumps(names), encoding="utf-8")
+    return json.loads(file.read_text(encoding="utf-8"))
 
 
 def decode(raw):
@@ -231,6 +252,22 @@ GENRES = [  # first matching patterns become filter tags; the site's own wording
 ]
 
 
+def match_snaps(names):
+    """Map a simplified title to its best image: a finished European version first."""
+    def rank(name):
+        early = bool(re.search(r"\((?:Beta|Demo|Proto|Sample|Promo)", name, re.I))
+        regions = ("Europe", "United Kingdom", "Australia", "USA", "World")
+        region = next((i for i, r in enumerate(regions) if re.search(rf"\([^)]*{r}", name)), len(regions))
+        return early, region, name
+
+    best = {}
+    for name in sorted(names, key=rank):
+        title = re.sub(r"\s*\(.*", "", name[:-4])
+        title = re.sub(r"^(.*?), (?:The|A|An)\b", r"\1", title)
+        best.setdefault("".join(Titles.words(title)), name)
+    return best
+
+
 def stamp():
     """Tag file links in index.html with a content hash, so browsers never mix old and new versions."""
     page = ROOT / "index.html"
@@ -245,7 +282,7 @@ def stamp():
         page.write_text(new, encoding="utf-8", newline="\n")
 
 
-def build(entries, us_titles):
+def build(entries, us_titles, snaps):
     games, missing, unmatched = {}, 0, Counter()
     for serials, title, codes, link in entries:
         info = {}
@@ -294,6 +331,12 @@ def build(entries, us_titles):
                 "genres": [n for n, p in GENRES if re.search(p, e["genre"], re.I)],
             }
 
+    images = match_snaps(snaps)
+    for g in games.values():
+        name = None if g["shots"] else images.get("".join(Titles.words(g["title"])))
+        if name:
+            g["snap"] = name
+
     seen = Counter()
     for g in games.values():  # the site sometimes lists one serial under two titles
         seen[g["id"]] += 1
@@ -307,8 +350,8 @@ def build(entries, us_titles):
     stamp()
     n = len(result)
     print(f"{len(entries)} English PAL releases -> {n} games ({OUT.stat().st_size // 1024} KB)")
-    for label, f in (("full details", "full"), ("genre", "genres"), ("date", "date"), ("players", "players"), ("description", "desc"), ("screenshots", "shots"), ("no US release found", "noUS")):
-        print(f"  {label}: {sum(bool(g[f]) for g in result)}")
+    for label, f in (("full details", "full"), ("genre", "genres"), ("date", "date"), ("players", "players"), ("description", "desc"), ("screenshots", "shots"), ("libretro image instead", "snap"), ("no US release found", "noUS")):
+        print(f"  {label}: {sum(bool(g.get(f)) for g in result)}")
     if missing:
         print(f"  info pages not fetched or missing on the site: {missing}")
     if unmatched:
@@ -339,7 +382,7 @@ def main():
                 print(f"  failed {link}: {e}", flush=True)
             if i % 50 == 0:
                 print(f"  {i}/{len(links)}", flush=True)
-    build(english, us)
+    build(english, us, snap_list(not args.build))
 
 
 if __name__ == "__main__":

@@ -34,6 +34,7 @@ tags in `index.html`, so visitors don't get a mix of old and new files.
 ## Credits
 
 - Game facts, short description excerpts and screenshots: [PlayStation DataCenter](https://psxdatacenter.com/psx2/pal_list2.html)
+- Gameplay images for games without a details page: [libretro-thumbnails](https://github.com/libretro-thumbnails/Sony_-_PlayStation_2), matched by title
 - Covers: [xlenore/ps2-covers](https://github.com/xlenore/ps2-covers)
 
 This is an unofficial fan project. Artwork and game names belong to their publishers.

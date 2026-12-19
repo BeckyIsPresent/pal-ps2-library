@@ -1,6 +1,7 @@
 "use strict";
 {
   const COVERS = "https://raw.githubusercontent.com/xlenore/ps2-covers/main/covers/default/";
+  const SNAPS = "https://raw.githubusercontent.com/libretro-thumbnails/Sony_-_PlayStation_2/master/Named_Snaps/";
   const PAGE = { grid: 60, list: 20 };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -13,6 +14,7 @@
   for (const g of games) byId.set(g.id, g);
   for (const g of games) {
     g.hay = fold([g.title, ...(g.aka || []), ...g.serials, g.dev, g.pub].filter(Boolean).join(" "));
+    if (g.snap) g.shots = [SNAPS + encodeURIComponent(g.snap)];
     g.year = g.date ? +g.date.slice(0, 4) : 0;
   }
 
@@ -57,6 +59,9 @@
   options("y0", "Any", years.map((y) => [y])); options("y1", "Any", years.map((y) => [y]));
 
   const VIEW = "pal-ps2-view";
+  const credit = (g) => !g.shots.length ? "" : `<p class="credit">${g.snap
+    ? `Image: <a href="https://github.com/libretro-thumbnails/Sony_-_PlayStation_2" target="_blank" rel="noopener">libretro thumbnails</a>, matched by title`
+    : `Screenshots: <a href="${esc(g.url)}" target="_blank" rel="noopener">PlayStation DataCenter</a>`}</p>`;
   let view = "grid";
   try { if (localStorage.getItem(VIEW) === "list") view = "list"; } catch { /* keep grid */ }
   const meta = (g) => esc([g.year || "", g.genres[0]].filter(Boolean).join(" · ") || g.id);
@@ -66,7 +71,7 @@
       <div><h3><button data-id="${g.id}">${esc(g.title)}</button></h3>
         <p class="meta">${esc([g.year || "", g.genres.join(", "), g.dev, g.playersText].filter(Boolean).join(" · ") || g.id)}</p>
         ${g.desc ? `<p>${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more</a></p>` : `<p class="meta">No description available.</p>`}
-        ${g.shots.length ? `<button class="shots" data-id="${g.id}" tabindex="-1" aria-hidden="true">${g.shots.slice(0, 4).map((s) => `<img alt="" loading="lazy" src="${esc(s)}">`).join("")}</button>` : ""}
+        ${g.shots.length ? `<button class="shots" data-id="${g.id}" tabindex="-1" aria-hidden="true">${g.shots.slice(0, 4).map((s) => `<img alt="" loading="lazy" src="${esc(s)}">`).join("")}</button>${credit(g)}` : ""}
       </div></article>`;
 
   let list = "", shown = [], drawn = 0;
@@ -140,7 +145,7 @@
         <div class="lists">${Object.entries(LISTS).map(([k, n]) => `<button data-toggle="${k}" data-game="${g.id}" aria-pressed="${has(k, g.id)}">${n}</button>`).join("")}</div></div>
       <div><h2>${esc(g.title)}</h2><button class="close" aria-label="Close">×</button>
         ${shots.length ? `<div class="big"><img alt="Screenshot of ${esc(g.title)}" src="${esc(shots[0])}"></div>
-        <div class="strip">${shots.slice(0, 12).map((s, i) => `<button data-shot="${esc(s)}" aria-pressed="${!i}" aria-label="Screenshot ${i + 1}"><img alt="" loading="lazy" src="${esc(s)}"></button>`).join("")}</div>` : ""}
+        ${shots.length < 2 ? "" : `<div class="strip">${shots.slice(0, 12).map((s, i) => `<button data-shot="${esc(s)}" aria-pressed="${!i}" aria-label="Screenshot ${i + 1}"><img alt="" loading="lazy" src="${esc(s)}"></button>`).join("")}</div>`}${credit(g)}` : ""}
         ${g.noUS ? `<p class="note">No US release found under this title, so it may be PAL-only. This is a title match, so a US version with a different name would be missed.</p>` : ""}
         ${g.desc ? `<p class="desc">${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more on PlayStation DataCenter</a></p>` : ""}
         <dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
