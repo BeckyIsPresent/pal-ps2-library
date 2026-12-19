@@ -21,11 +21,13 @@
 
   // ---- saved lists -------------------------------------------------------
   const KEY = "pal-ps2-lists";
-  const LISTS = { wish: "Wishlist", own: "Owned", done: "Played" };
+  const LISTS = { own: "Owned", done: "Played" };
   const PICKS = { nostalgia: "Want (Nostalgia)", cool: "Want (Cool)", no: "Don’t Want" }; // one per game
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* storage unavailable or corrupt */ }
   for (const k in { ...LISTS, ...PICKS }) saved[k] = [...new Set((Array.isArray(saved[k]) ? saved[k] : []).map((s) => byId.get(s)?.id || s))];
+  // The wishlist was replaced by the Want buttons. Games saved in it stay stored, and can be found with a filter.
+  const oldWish = (Array.isArray(saved.wish) ? saved.wish : []).map((s) => byId.get(s)?.id || s);
   const has = (list, id) => saved[list].includes(id);
   const picked = (id) => Object.keys(PICKS).find((k) => has(k, id)) || "";
   function toggle(list, id) {
@@ -100,7 +102,7 @@
         ${g.desc ? `<p>${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more</a></p>` : `<p class="meta">No description available.</p>`}
         ${g.shots.length ? `<button class="shots" data-id="${g.id}" tabindex="-1" aria-hidden="true">${sample(g).map((s) => `<img alt="" loading="lazy" src="${esc(s)}">`).join("")}</button>${credit(g)}` : ""}
         ${prices(g)}
-        <div class="actions"><button class="wish" data-toggle="wish" data-game="${g.id}" aria-pressed="${has("wish", g.id)}" aria-label="Wishlist: ${esc(g.title)}">Wishlist</button>${vinted(g)}</div>
+        <div class="actions">${vinted(g)}</div>
       </div>
       <p class="note">${esc(g.title)} is hidden. <button data-undo="${g.id}" aria-label="Undo hiding ${esc(g.title)}">Undo</button></p></article>`;
 
@@ -126,7 +128,7 @@
       (!f.players || (f.players === "1" ? g.players === 1 : g.players >= +f.players)) &&
       (!f.y0 || (g.year && g.year >= +f.y0)) && (!f.y1 || (g.year && g.year <= +f.y1)) &&
       (!f.pub || g.pub === f.pub) &&
-      (!f.mine || (f.mine === "none" ? !picked(g.id) : picked(g.id) === f.mine)) &&
+      (!f.mine || (f.mine === "wish" ? oldWish.includes(g.id) : f.mine === "none" ? !picked(g.id) : picked(g.id) === f.mine)) &&
       (!f.nous || g.noUS) && (!f.full || g.full));
     const all = shown.length;
     if (hiding()) shown = shown.filter((g) => !has("no", g.id));
@@ -209,7 +211,7 @@
     ].filter(([, v]) => v);
     const shots = g.shots || [];
     dlg.innerHTML = `<div class="sheet"><div class="side">${cover(g, true)}
-        <div class="lists">${Object.entries(LISTS).map(([k, n]) => `<button data-toggle="${k}" data-game="${g.id}" aria-pressed="${has(k, g.id)}">${n}</button>`).join("")}${vinted(g)}</div></div>
+        <div class="lists">${Object.entries({ nostalgia: PICKS.nostalgia, cool: PICKS.cool, ...LISTS }).map(([k, n]) => `<button data-toggle="${k}" data-game="${g.id}" aria-pressed="${has(k, g.id)}">${n}</button>`).join("")}${vinted(g)}</div></div>
       <div><h2>${esc(g.title)}</h2><button class="close" aria-label="Close">×</button>
         ${shots.length ? `<div class="big"><img alt="Screenshot of ${esc(g.title)}" src="${esc(shots[0])}"></div>
         ${shots.length < 2 ? "" : `<div class="strip">${shots.map((s, i) => `<button data-shot="${esc(s)}" aria-pressed="${!i}" aria-label="Screenshot ${i + 1}"><img alt="" loading="lazy" src="${esc(s)}"></button>`).join("")}</div>`}${credit(g)}` : ""}
@@ -277,6 +279,7 @@
   }))));
 
   if (matchMedia("(max-width: 860px)").matches) $("filters").open = false;
+  if (oldWish.length) $("mine").add(new Option("Old wishlist", "wish"));
   if (DB.generated) $("stamp").textContent = `Data collected ${when(DB.generated)}.`;
   counts(); apply(); watcher.observe($("more")); route();
 }

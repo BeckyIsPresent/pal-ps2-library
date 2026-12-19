@@ -53,9 +53,6 @@ main { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; pa
 .row h3 button { font-weight: 700; }
 .row h3 button:hover { text-decoration: underline; }
 .row p { margin: 0 0 12px; max-width: 75ch; }
-.row .wish { padding: 6px 14px; min-height: 40px; background: var(--panel); border: 1px solid var(--line); }
-.row .wish:hover { border-color: var(--soft); }
-.row .wish[aria-pressed=true] { background: var(--blue); border-color: var(--blue); }
 .row .meta { color: var(--soft); }
 .row .thumb { display: block; width: 100%; }
 .row .note { display: none; }
@@ -66,7 +63,7 @@ main { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; pa
 .picks { display: grid; gap: 6px; margin-top: 10px; }
 .row .picks button { min-height: 36px; padding: 5px 6px; font-size: 15px; line-height: 1.15; text-align: center; background: var(--panel); border: 1px solid var(--line); }
 .row .picks button:hover { border-color: var(--soft); }
-.row .picks button[aria-pressed=true] { background: #6c3; border-color: #6c3; color: #111; font-weight: 600; }
+.row .picks button[aria-pressed=true], .lists button[data-toggle=nostalgia][aria-pressed=true], .lists button[data-toggle=cool][aria-pressed=true] { background: #6c3; border-color: #6c3; color: #111; font-weight: 600; }
 .row .picks button[data-toggle=no][aria-pressed=true] { background: #ff6b6b; border-color: #ff6b6b; }
 .row .shots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .card { display: block; text-align: left; background: none; border: 0; padding: 0; min-height: 0; border-radius: 4px; }

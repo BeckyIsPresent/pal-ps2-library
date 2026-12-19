@@ -1,7 +1,7 @@
 # PAL PS2 library
 
 A Steam-style browser for PAL PlayStation 2 games with English support. Search, filter by genre, year,
-players and publisher, look at screenshots, and keep wishlist, owned and played lists.
+players and publisher, look at screenshots, and mark games you want, own or have played.
 
 ## Use it
 
