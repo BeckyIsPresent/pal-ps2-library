@@ -7,7 +7,7 @@
 <meta name="claude:search" content="A Steam-style browser for PAL PlayStation 2 games with English support. Search and filter by genre, year, players and features, open a game for screenshots and details, and keep wishlist, owned and played lists. Dark indigo page with a cover grid.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=656efad2">
+<link rel="stylesheet" href="style.css?v=ffe84c2c">
 </head>
 <body>
 <header class="top">
@@ -49,7 +49,7 @@
       </div>
       <button type="button" id="random">Surprise me</button>
       <label>Sort <select id="sort">
-        <option value="title">Title</option><option value="new">Newest first</option><option value="old">Oldest first</option>
+        <option value="title">Title</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="score">Highest Metacritic score</option>
       </select></label>
     </div>
     <div id="grid"></div>
@@ -60,13 +60,14 @@
 <footer>
   <p>Game facts, description excerpts and screenshots come from <a href="https://psxdatacenter.com/psx2/pal_list2.html" target="_blank" rel="noopener">PlayStation DataCenter</a>.
   Covers load from <a href="https://github.com/xlenore/ps2-covers" target="_blank" rel="noopener">xlenore/ps2-covers</a>.
-  Other gameplay images load from <a href="https://github.com/libretro-thumbnails/Sony_-_PlayStation_2" target="_blank" rel="noopener">libretro thumbnails</a> and are matched by title, so a few may be wrong.
+  Some gameplay images, US versions where possible, load from <a href="https://github.com/libretro-thumbnails/Sony_-_PlayStation_2" target="_blank" rel="noopener">libretro thumbnails</a> and are matched by title, so a few may be wrong.
+  Metacritic scores come from <a href="https://en.wikipedia.org/wiki/Category:PlayStation_2_games" target="_blank" rel="noopener">Wikipedia</a> articles, matched by title, and many games have none.
   Artwork and names belong to their publishers. <span id="stamp"></span></p>
 </footer>
 
 <dialog id="game" aria-label="Game details"></dialog>
 
-<script src="data/games.js?v=424bbf19"></script>
-<script src="app.js?v=32b095d8"></script>
+<script src="data/games.js?v=c9a5f9f1"></script>
+<script src="app.js?v=ebc7456e"></script>
 </body>
 </html>

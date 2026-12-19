@@ -17,6 +17,7 @@ import re
 import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter
 from pathlib import Path
@@ -27,6 +28,8 @@ SNAPS = "https://api.github.com/repos/libretro-thumbnails/Sony_-_PlayStation_2/g
 DELAY = 1.0  # seconds between requests; it is a volunteer-run site, keep this polite
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / "cache"
+WIKI = "https://en.wikipedia.org/w/api.php"
+WIKI_FILE = CACHE / "wikipedia.json"
 OUT = ROOT / "data" / "games.js"
 
 LANGS = {
@@ -103,6 +106,118 @@ def snap_list(download=True):
         CACHE.mkdir(exist_ok=True)
         file.write_text(json.dumps(names), encoding="utf-8")
     return json.loads(file.read_text(encoding="utf-8"))
+
+
+def wiki(**params):
+    """One Wikipedia API request, waiting as long as the site asks when it says to slow down."""
+    data = urllib.parse.urlencode({"action": "query", "format": "json", "formatversion": 2, **params}).encode()
+    for attempt in range(8):
+        req = urllib.request.Request(WIKI, data=data, headers={"User-Agent": "pal-ps2-library/1.0 (non-commercial game list)"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                time.sleep(1.5)
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503):
+                raise
+            wait = e.headers.get("Retry-After") or ""
+            time.sleep(min(int(wait) if wait.isdigit() else 10 * (attempt + 1), 120))
+    raise SystemExit("Wikipedia keeps asking us to slow down. Run this again later; progress is saved.")
+
+
+def review_box(page):
+    """The review score template in an article's source, or ""."""
+    m = re.search(r"\{\{\s*(?:Video ?game (?:multi ?)?reviews|VG ?reviews)\b", page, re.I)
+    depth = 0
+    for x in re.finditer(r"\{\{|\}\}", page[m.start():]) if m else ():
+        depth += 1 if x[0] == "{{" else -1
+        if not depth:
+            return page[m.start():m.start() + x.end()]
+    return ""
+
+
+def wiki_data():
+    data = json.loads(WIKI_FILE.read_text(encoding="utf-8")) if WIKI_FILE.exists() else {}
+    return {"only": [], "boxes": {}, "alias": {}, **data}
+
+
+def wiki_download():
+    """Save the review boxes of Wikipedia's PS2 articles. Only fetches articles it does not have yet."""
+    data = wiki_data()
+
+    def members(category):
+        more = {}
+        while more is not None:
+            page = wiki(list="categorymembers", cmtitle=category, cmlimit=500, cmtype="page", cmnamespace=0, **more)
+            yield from (m["title"] for m in page["query"]["categorymembers"])
+            more = page.get("continue")
+
+    data["only"] = list(members("Category:PlayStation 2-only games"))
+    todo = [t for t in dict.fromkeys([*members("Category:PlayStation 2 games"), *data["only"]]) if t not in data["boxes"]]
+    WIKI_FILE.write_text(json.dumps(data), encoding="utf-8")
+    for i in range(0, len(todo), 50):
+        for page in wiki(prop="revisions", rvprop="content", rvslots="main", titles="|".join(todo[i:i + 50]))["query"]["pages"]:
+            if "revisions" in page:
+                data["boxes"][page["title"]] = review_box(page["revisions"][0]["slots"]["main"]["content"])
+        WIKI_FILE.write_text(json.dumps(data), encoding="utf-8")
+        print(f"  Wikipedia: {min(i + 50, len(todo))}/{len(todo)}", flush=True)
+
+
+def metascore(box, only_ps2):
+    """The PS2 version's Metacritic score. A score that may belong to another platform is ignored."""
+    box = re.sub(r"<ref[^>]*/>|<ref.*?</ref>|<!--.*?-->", "", box, flags=re.S | re.I)
+
+    def field(name):
+        m = re.search(rf"\|\s*{name}\s*=((?:[^\n|{{}}]|\{{\{{[^{{}}]*\}}\}}|\n(?!\s*[|}}]))*)", box)
+        return m[1] if m else ""
+
+    number = r"(\d{1,2}|100)(?:\.\d+)?\s*(?:/\s*100|%)"
+    both = field("MC")
+    found = (re.findall(number, field("MC_PS2")) or re.findall(rf"PS2\W{{0,12}}{number}", both)
+             or re.findall(rf"{number}\s*\(?PS2\b", both))
+    if not found and only_ps2:
+        found = re.findall(number, both)
+    return int(found[0]) if len(found) == 1 else None
+
+
+def add_scores(games, online):
+    """Match games to Wikipedia articles by title, then through Wikipedia's own redirects."""
+    data = wiki_data()
+    index = {}
+    for article in data["boxes"]:
+        index.setdefault("".join(Titles.words(article)), []).append(article)
+    simple = lambda t: "".join(Titles.words(t))
+    left = [g["title"] for g in games if simple(g["title"]) not in index]
+    todo = [t for t in left if t not in data["alias"] and not re.search(r"[|#<>\[\]{}]", t)]
+    for i in range(0, len(todo) if online else 0, 25):
+        ask = {}
+        for t in todo[i:i + 25]:
+            data["alias"][t] = ""
+            for form in (t, t.replace(" - ", ": ")):
+                ask[form] = t
+        q = wiki(titles="|".join(ask), redirects=1)["query"]
+        normal = {n["from"]: n["to"] for n in q.get("normalized", [])}
+        # a redirect to a section usually means a spin-off or bundle covered inside another game's article
+        moved = {r["from"]: "" if r.get("tofragment") else r["to"] for r in q.get("redirects", [])}
+        for form, t in ask.items():
+            data["alias"][t] = moved.get(normal.get(form, form), "") or data["alias"][t]
+        WIKI_FILE.write_text(json.dumps(data), encoding="utf-8")
+    only = set(data["only"])
+    for g in games:
+        found = index.get(simple(g["title"]), [])
+        alias = data["alias"].get(g["title"], "")
+        if not found and alias in data["boxes"]:
+            ours, theirs = Titles.words(g["title"]), Titles.words(alias)
+            if Titles.numbers(ours) == Titles.numbers(theirs) and not set(theirs) < set(ours):
+                found = [alias]
+        if len(found) == 1:  # two articles with the same name are different games
+            score = metascore(data["boxes"][found[0]], found[0] in only)
+            if score:
+                g["mc"], g["wiki"] = score, found[0]
+    shared = Counter(g.get("wiki") for g in games)
+    for g in games:  # if one article matched two games, only the exact title keeps it
+        if g.get("wiki") and shared[g["wiki"]] > 1 and key(g["title"]) != key(g["wiki"]):
+            del g["mc"], g["wiki"]
 
 
 def decode(raw):
@@ -253,10 +368,10 @@ GENRES = [  # first matching patterns become filter tags; the site's own wording
 
 
 def match_snaps(names):
-    """Map a simplified title to its best image: a finished European version first."""
+    """Map a simplified title to its best image: official finished versions first, then US ones, which are in English."""
     def rank(name):
-        early = bool(re.search(r"\((?:Beta|Demo|Proto|Sample|Promo)", name, re.I))
-        regions = ("Europe", "United Kingdom", "Australia", "USA", "World")
+        early = bool(re.search(r"\((?:Beta|Demo|Proto|Sample|Promo|Translated|Dublado|Legendado|Hack)", name, re.I))
+        regions = ("USA", "UK", "United Kingdom", "Australia", "Europe", "World")
         region = next((i for i, r in enumerate(regions) if re.search(rf"\([^)]*{r}", name)), len(regions))
         return early, region, name
 
@@ -282,7 +397,7 @@ def stamp():
         page.write_text(new, encoding="utf-8", newline="\n")
 
 
-def build(entries, us_titles, snaps):
+def build(entries, us_titles, snaps, online):
     games, missing, unmatched = {}, 0, Counter()
     for serials, title, codes, link in entries:
         info = {}
@@ -333,9 +448,11 @@ def build(entries, us_titles, snaps):
 
     images = match_snaps(snaps)
     for g in games.values():
-        name = None if g["shots"] else images.get("".join(Titles.words(g["title"])))
-        if name:
+        name = images.get("".join(Titles.words(g["title"])))
+        # the site's own screenshots are often in Spanish, so a US image goes in front of them
+        if name and (not g["shots"] or "(USA" in name):
             g["snap"] = name
+    add_scores(games.values(), online)
 
     seen = Counter()
     for g in games.values():  # the site sometimes lists one serial under two titles
@@ -350,7 +467,7 @@ def build(entries, us_titles, snaps):
     stamp()
     n = len(result)
     print(f"{len(entries)} English PAL releases -> {n} games ({OUT.stat().st_size // 1024} KB)")
-    for label, f in (("full details", "full"), ("genre", "genres"), ("date", "date"), ("players", "players"), ("description", "desc"), ("screenshots", "shots"), ("libretro image instead", "snap"), ("no US release found", "noUS")):
+    for label, f in (("full details", "full"), ("genre", "genres"), ("date", "date"), ("players", "players"), ("description", "desc"), ("screenshots", "shots"), ("libretro image", "snap"), ("Metacritic score", "mc"), ("no US release found", "noUS")):
         print(f"  {label}: {sum(bool(g.get(f)) for g in result)}")
     if missing:
         print(f"  info pages not fetched or missing on the site: {missing}")
@@ -382,7 +499,9 @@ def main():
                 print(f"  failed {link}: {e}", flush=True)
             if i % 50 == 0:
                 print(f"  {i}/{len(links)}", flush=True)
-    build(english, us, snap_list(not args.build))
+    if not args.build:
+        wiki_download()
+    build(english, us, snap_list(not args.build), not args.build)
 
 
 if __name__ == "__main__":

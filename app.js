@@ -14,7 +14,8 @@
   for (const g of games) byId.set(g.id, g);
   for (const g of games) {
     g.hay = fold([g.title, ...(g.aka || []), ...g.serials, g.dev, g.pub].filter(Boolean).join(" "));
-    if (g.snap) g.shots = [SNAPS + encodeURIComponent(g.snap)];
+    g.own = g.shots.length > 0;
+    if (g.snap) g.shots = [SNAPS + encodeURIComponent(g.snap), ...g.shots];
     g.year = g.date ? +g.date.slice(0, 4) : 0;
   }
 
@@ -60,18 +61,27 @@
 
   const VIEW = "pal-ps2-view";
   const credit = (g) => !g.shots.length ? "" : `<p class="credit">${g.snap
-    ? `Image: <a href="https://github.com/libretro-thumbnails/Sony_-_PlayStation_2" target="_blank" rel="noopener">libretro thumbnails</a>, matched by title`
-    : `Screenshots: <a href="${esc(g.url)}" target="_blank" rel="noopener">PlayStation DataCenter</a>`}</p>`;
+    ? `${g.own ? "First image" : "Image"}: <a href="https://github.com/libretro-thumbnails/Sony_-_PlayStation_2" target="_blank" rel="noopener">libretro thumbnails</a>, matched by title${g.own ? ". " : ""}` : ""}${g.own
+    ? `${g.snap ? "Others" : "Screenshots"}: <a href="${esc(g.url)}" target="_blank" rel="noopener">PlayStation DataCenter</a>` : ""}</p>`;
+  const score = (g) => g.mc ? `<span class="mc ${g.mc >= 75 ? "good" : g.mc >= 50 ? "mixed" : "poor"}" title="Metacritic score, PS2 version"><span class="sr">Metacritic score </span>${g.mc}</span>` : "";
+  // No price data is stored: free sources do not allow it, so link to shops' live prices instead.
+  const prices = (g) => {
+    const name = encodeURIComponent(g.title.replace(/[^\p{L}\p{N}'’.&!]+/gu, " ").trim());
+    const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
+    return `<p class="prices">Check price: ${link(`https://uk.webuy.com/search?stext=${name}%20playstation%202`, "CeX")} · ${link(`https://www.ebay.co.uk/sch/i.html?_nkw=${name}%20ps2%20pal&LH_Sold=1&LH_Complete=1`, "eBay sold (sign-in needed)")}</p>`;
+  };
   let view = "grid";
   try { if (localStorage.getItem(VIEW) === "list") view = "list"; } catch { /* keep grid */ }
   const meta = (g) => esc([g.year || "", g.genres[0]].filter(Boolean).join(" · ") || g.id);
-  const card = (g) => `<button class="card" data-id="${g.id}">${cover(g)}<strong>${esc(g.title)}</strong><small>${meta(g)}</small></button>`;
+  const card = (g) => `<button class="card" data-id="${g.id}">${cover(g)}<strong>${esc(g.title)}</strong><small>${score(g)}${meta(g)}</small></button>`;
   const row = (g) => `<article class="row">
       <button class="thumb" data-id="${g.id}" tabindex="-1" aria-hidden="true">${cover(g)}</button>
       <div><h3><button data-id="${g.id}">${esc(g.title)}</button></h3>
-        <p class="meta">${esc([g.year || "", g.genres.join(", "), g.dev, g.playersText].filter(Boolean).join(" · ") || g.id)}</p>
+        <p class="meta">${score(g)}${esc([g.year || "", g.genres.join(", "), g.dev, g.playersText].filter(Boolean).join(" · ") || g.id)}</p>
         ${g.desc ? `<p>${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more</a></p>` : `<p class="meta">No description available.</p>`}
         ${g.shots.length ? `<button class="shots" data-id="${g.id}" tabindex="-1" aria-hidden="true">${g.shots.slice(0, 4).map((s) => `<img alt="" loading="lazy" src="${esc(s)}">`).join("")}</button>${credit(g)}` : ""}
+        ${prices(g)}
+        <button class="wish" data-toggle="wish" data-game="${g.id}" aria-pressed="${has("wish", g.id)}" aria-label="Wishlist: ${esc(g.title)}">Wishlist</button>
       </div></article>`;
 
   let list = "", shown = [], drawn = 0;
@@ -91,7 +101,7 @@
       (!f.nous || g.noUS) && (!f.full || g.full));
     const sort = $("sort").value;
     const title = (a, b) => a.title.localeCompare(b.title, "en", { numeric: true });
-    shown.sort(sort === "title" ? title : (a, b) => {
+    shown.sort(sort === "title" ? title : sort === "score" ? (a, b) => (b.mc || 0) - (a.mc || 0) || title(a, b) : (a, b) => {
       if (!a.date !== !b.date) return a.date ? -1 : 1;
       const d = (a.date || "").localeCompare(b.date || "");
       return (sort === "new" ? -d : d) || title(a, b);
@@ -148,6 +158,8 @@
         ${shots.length < 2 ? "" : `<div class="strip">${shots.slice(0, 12).map((s, i) => `<button data-shot="${esc(s)}" aria-pressed="${!i}" aria-label="Screenshot ${i + 1}"><img alt="" loading="lazy" src="${esc(s)}"></button>`).join("")}</div>`}${credit(g)}` : ""}
         ${g.noUS ? `<p class="note">No US release found under this title, so it may be PAL-only. This is a title match, so a US version with a different name would be missed.</p>` : ""}
         ${g.desc ? `<p class="desc">${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more on PlayStation DataCenter</a></p>` : ""}
+        ${g.mc ? `<p class="scoreline">${score(g)} Metacritic score, PS2 version <span class="credit">(from <a href="https://en.wikipedia.org/wiki/${encodeURIComponent(g.wiki.replace(/ /g, "_"))}" target="_blank" rel="noopener">Wikipedia</a>)</span></p>` : ""}
+        ${prices(g)}
         <dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
         ${g.desc ? "" : g.url ? `<p><a href="${esc(g.url)}" target="_blank" rel="noopener">Read the full entry on PlayStation DataCenter</a></p>` : g.source ? `<p class="note">This game isn’t in PlayStation DataCenter’s list. <a href="${esc(g.source)}" target="_blank" rel="noopener">See the source for these facts</a>.</p>` : `<p class="note">PlayStation DataCenter lists this game but has no details page for it yet.</p>`}
       </div></div>`;
@@ -163,7 +175,11 @@
     if (!b) { if (e.target === dlg) dlg.close(); return; }
     const d = b.dataset;
     if (d.id) location.hash = d.id;
-    else if (d.toggle) { toggle(d.toggle, d.game); b.setAttribute("aria-pressed", has(d.toggle, d.game)); counts(); }
+    else if (d.toggle) { 
+      toggle(d.toggle, d.game); counts();
+      // the same game can have a button in the list and on its page
+      for (const x of document.querySelectorAll(`[data-toggle="${d.toggle}"][data-game="${d.game}"]`)) x.setAttribute("aria-pressed", has(d.toggle, d.game));
+    }
     else if (d.shot) {
       dlg.querySelector(".big img").src = d.shot;
       for (const x of dlg.querySelectorAll(".strip button")) x.setAttribute("aria-pressed", x === b);

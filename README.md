@@ -26,6 +26,7 @@ tags in `index.html`, so visitors don't get a mix of old and new files.
 ## Good to know
 
 - Only some games have a details page on the source site. The rest show a title, languages, serial and cover.
+- Prices are links to live shop searches, not stored figures.
 - "No US release found" compares titles, so a game renamed for the US can be flagged by mistake.
 
 - A few games are marked "Not confirmed, probably English", because the source site gives no language for them.
@@ -34,7 +35,8 @@ tags in `index.html`, so visitors don't get a mix of old and new files.
 ## Credits
 
 - Game facts, short description excerpts and screenshots: [PlayStation DataCenter](https://psxdatacenter.com/psx2/pal_list2.html)
-- Gameplay images for games without a details page: [libretro-thumbnails](https://github.com/libretro-thumbnails/Sony_-_PlayStation_2), matched by title
+- Extra gameplay images, US versions first so they are in English: [libretro-thumbnails](https://github.com/libretro-thumbnails/Sony_-_PlayStation_2), matched by title
+- Metacritic scores (PS2 version only): [Wikipedia](https://en.wikipedia.org/wiki/Category:PlayStation_2_games) review tables, matched by title
 - Covers: [xlenore/ps2-covers](https://github.com/xlenore/ps2-covers)
 
 This is an unofficial fan project. Artwork and game names belong to their publishers.
