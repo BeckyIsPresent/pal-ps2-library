@@ -85,6 +85,10 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .mc { display: inline-block; min-width: 30px; margin-right: 8px; padding: 1px 5px; border-radius: 4px; text-align: center; font-size: 15px; font-weight: 700; color: #111; }
 .mc.good { background: #6c3; } .mc.mixed { background: #fc3; } .mc.poor { background: #ff6b6b; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.vinted { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border: 1px solid #007782; border-radius: 6px; background: #007782; color: #fff; font-weight: 600; text-decoration: none; }
+.vinted:hover { border-color: #fff; }
+.lists .vinted { min-height: 44px; }
 .prices, .row .prices { font-size: 15px; color: var(--soft); }
 .note { background: var(--panel); border-radius: 6px; padding: 12px 14px; margin: 0 0 18px; }
 footer { padding: 24px max(3vw, 16px) 40px; background: var(--panel); color: var(--soft); }

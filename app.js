@@ -64,8 +64,10 @@
     ? `${g.snap ? "Others" : "Screenshots"}: <a href="${esc(g.url)}" target="_blank" rel="noopener">PlayStation DataCenter</a>` : ""}</p>`;
   const score = (g) => g.mc ? `<span class="mc ${g.mc >= 75 ? "good" : g.mc >= 50 ? "mixed" : "poor"}" title="Metacritic score, PS2 version"><span class="sr">Metacritic score </span>${g.mc}</span>` : "";
   // No price data is stored: free sources do not allow it, so link to shops' live prices instead.
+  const term = (g) => encodeURIComponent(g.title.replace(/\(.*?\)/g, " ").replace(/[^\p{L}\p{N}'’.&!]+/gu, " ").trim());
+  const vinted = (g) => `<a class="vinted" href="https://www.vinted.co.uk/catalog?search_text=${term(g)}%20ps2" target="_blank" rel="noopener" aria-label="Search Vinted for ${esc(g.title)}">VINTED</a>`;
   const prices = (g) => {
-    const name = encodeURIComponent(g.title.replace(/[^\p{L}\p{N}'’.&!]+/gu, " ").trim());
+    const name = term(g);
     const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
     return `<p class="prices">Check price: ${link(`https://uk.webuy.com/search?stext=${name}%20playstation%202`, "CeX")} · ${link(`https://www.ebay.co.uk/sch/i.html?_nkw=${name}%20ps2%20pal&LH_Sold=1&LH_Complete=1`, "eBay sold (sign-in needed)")}</p>`;
   };
@@ -93,7 +95,7 @@
         ${g.desc ? `<p>${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more</a></p>` : `<p class="meta">No description available.</p>`}
         ${g.shots.length ? `<button class="shots" data-id="${g.id}" tabindex="-1" aria-hidden="true">${sample(g).map((s) => `<img alt="" loading="lazy" src="${esc(s)}">`).join("")}</button>${credit(g)}` : ""}
         ${prices(g)}
-        <button class="wish" data-toggle="wish" data-game="${g.id}" aria-pressed="${has("wish", g.id)}" aria-label="Wishlist: ${esc(g.title)}">Wishlist</button>
+        <div class="actions"><button class="wish" data-toggle="wish" data-game="${g.id}" aria-pressed="${has("wish", g.id)}" aria-label="Wishlist: ${esc(g.title)}">Wishlist</button>${vinted(g)}</div>
       </div></article>`;
 
   let list = "", shown = [], drawn = 0;
@@ -164,7 +166,7 @@
     ].filter(([, v]) => v);
     const shots = g.shots || [];
     dlg.innerHTML = `<div class="sheet"><div class="side">${cover(g, true)}
-        <div class="lists">${Object.entries(LISTS).map(([k, n]) => `<button data-toggle="${k}" data-game="${g.id}" aria-pressed="${has(k, g.id)}">${n}</button>`).join("")}</div></div>
+        <div class="lists">${Object.entries(LISTS).map(([k, n]) => `<button data-toggle="${k}" data-game="${g.id}" aria-pressed="${has(k, g.id)}">${n}</button>`).join("")}${vinted(g)}</div></div>
       <div><h2>${esc(g.title)}</h2><button class="close" aria-label="Close">×</button>
         ${shots.length ? `<div class="big"><img alt="Screenshot of ${esc(g.title)}" src="${esc(shots[0])}"></div>
         ${shots.length < 2 ? "" : `<div class="strip">${shots.map((s, i) => `<button data-shot="${esc(s)}" aria-pressed="${!i}" aria-label="Screenshot ${i + 1}"><img alt="" loading="lazy" src="${esc(s)}"></button>`).join("")}</div>`}${credit(g)}` : ""}
