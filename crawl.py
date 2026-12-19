@@ -54,6 +54,21 @@ EXTRA = [
      "langs": ["English", "Hindi"],
      "source": "https://www.business-standard.com/article/press-releases/-hanuman-boy-warrior-launched-on-playstation2-109032600095_1.html"},
 ]
+# Mistakes in the site's list, checked against the Redump disc database. "was" keeps old links and saved picks working.
+CORRECT = {
+    # the site gives it the serial of Cabela's Outdoor Adventures; Redump only knows a US disc
+    "Cake Mania - Baker's Challenge": {"serials": ["SLUS-21764"], "was": ["SLES-53749-2"]},
+    # the site gives it the serial of the Italian Ice Age 3; no PAL cover is available, so use the US one
+    "Guitar Hero - Van Halen": {"serials": ["SLES-55518"], "was": ["SLES-55516"], "cover": "SLUS-21867"},
+}
+# (serial, title): serials of another game listed under this one
+STRAY = {("SLES-54424", "Babe"), ("SLES-51682", "Donkey Xote")}
+# One disc listed under two titles: other title -> title to keep
+SAME = {
+    "Zombie Zone - Other Side": "Zombie Hunters",
+    "Legend of Wrestling - Showdown": "Showdown - Legends of Wrestling",
+    "RTL Winter Sports 2009 - The Next Challenge": "Winter Sports 2009 - The Next Challenge",
+}
 SERIAL = re.compile(r"S[CL][A-Z]{2}-\d{5}")
 MONTHS = {m: i + 1 for i, m in enumerate(
     "january february march april may june july august september october november december".split())}
@@ -424,7 +439,14 @@ def build(entries, us_titles, snaps, online):
             "full": bool(info), "url": BASE + link if info else None,
             "noUS": title not in us_titles and name not in us_titles,
         }
-        k = key(name) or serials[0]
+        game.update(CORRECT.get(name, {}))
+        game["serials"] = [s for s in game["serials"] if (s, name) not in STRAY]
+        if not game["serials"]:
+            continue
+        game["id"] = game["serials"][0]
+        if name in SAME:
+            game["title"], game["aka"] = SAME[name], [name]
+        k = key(game["title"]) or serials[0]
         old = games.get(k)
         if not old:
             games[k] = game
@@ -435,6 +457,9 @@ def build(entries, us_titles, snaps, online):
         best["serials"] = list(dict.fromkeys(best["serials"] + other["serials"]))
         best["langs"] = list(dict.fromkeys(best["langs"] + other["langs"]))
         best["noUS"] = best["noUS"] and other["noUS"]
+        if best.get("aka") or other.get("aka"):
+            best["aka"] = best.get("aka", []) + other.get("aka", [])
+            best["was"] = [best["id"] + "-2"]
         games[k] = best
 
     listed = {s for g in games.values() for s in g["serials"]}
@@ -448,7 +473,7 @@ def build(entries, us_titles, snaps, online):
 
     images = match_snaps(snaps)
     for g in games.values():
-        name = images.get("".join(Titles.words(g["title"])))
+        name = next(filter(None, (images.get("".join(Titles.words(t))) for t in [g["title"], *g.get("aka", [])])), None)
         # the site's own screenshots are often in Spanish, so a US image goes in front of them
         if name and (not g["shots"] or "(USA" in name):
             g["snap"] = name

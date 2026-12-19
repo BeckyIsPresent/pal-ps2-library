@@ -11,7 +11,7 @@
   const games = DB.games;
   // Any serial finds its game, so links and saved lists survive a change of main serial.
   const byId = new Map(games.flatMap((g) => g.serials.map((s) => [s, g])));
-  for (const g of games) byId.set(g.id, g);
+  for (const g of games) for (const id of [g.id, ...(g.was || [])]) byId.set(id, g);
   for (const g of games) {
     g.hay = fold([g.title, ...(g.aka || []), ...g.serials, g.dev, g.pub].filter(Boolean).join(" "));
     g.own = g.shots.length > 0;
@@ -39,7 +39,7 @@
 
   // ---- covers: try each serial in turn, the title underneath is the fallback
   const cover = (g, eager) =>
-    `<div class="cover"><span aria-hidden="true">${esc(g.title)}</span><img alt="" ${eager ? "" : 'loading="lazy"'} src="${COVERS}${esc(g.serials[0])}.jpg" data-rest="${esc(g.serials.slice(1, 4).join(" "))}"></div>`;
+    `<div class="cover"><span aria-hidden="true">${esc(g.title)}</span><img alt="" ${eager ? "" : 'loading="lazy"'} src="${COVERS}${esc(g.serials[0])}.jpg" data-rest="${esc([...g.serials.slice(1, 4), g.cover].filter(Boolean).join(" "))}"></div>`;
   document.addEventListener("error", (e) => {
     const img = e.target;
     if (img.tagName !== "IMG") return;
