@@ -85,6 +85,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .mc { display: inline-block; min-width: 30px; margin-right: 8px; padding: 1px 5px; border-radius: 4px; text-align: center; font-size: 15px; font-weight: 700; color: #111; }
 .mc.good { background: #6c3; } .mc.mixed { background: #fc3; } .mc.poor { background: #ff6b6b; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#progress { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; height: 8px; background: var(--panel); border-top: 1px solid var(--line); pointer-events: none; }
+#progress i { display: block; height: 100%; background: var(--blue); transform-origin: left; }
+#progress span { position: absolute; right: max(3vw, 16px); bottom: 14px; padding: 3px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); font-size: 15px; font-variant-numeric: tabular-nums; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .vinted { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border: 1px solid #007782; border-radius: 6px; background: #007782; color: #fff; font-weight: 600; text-decoration: none; }
 .vinted:hover { border-color: #fff; }

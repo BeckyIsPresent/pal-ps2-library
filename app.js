@@ -130,13 +130,37 @@
         : list && !saved[list].length ? `Your ${LISTS[list].toLowerCase()} list is empty. Open a game to add it.`
         : "No games match. Try removing a filter."}</p>`;
     }
-    draw();
+    draw(); progress();
   }
   function draw() {
     if (drawn >= shown.length) return;
     $("grid").insertAdjacentHTML("beforeend", shown.slice(drawn, drawn + PAGE[view]).map(view === "list" ? row : card).join(""));
     drawn += PAGE[view];
+    progress();
   }
+
+  // ---- progress bar: the last game on screen, out of every game in the current list
+  function progress() {
+    const items = $("grid").children, bar = $("progress");
+    bar.hidden = !shown.length || $("grid").getBoundingClientRect().top > 0;
+    if (bar.hidden) return;
+    let lo = 0, hi = items.length; // items are in page order, so halve the search each time
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (items[mid].getBoundingClientRect().top < innerHeight - 40) lo = mid + 1; else hi = mid;
+    }
+    const at = Math.max(1, lo), share = at / shown.length;
+    bar.querySelector("i").style.transform = `scaleX(${share})`;
+    bar.querySelector("span").textContent = `${at.toLocaleString("en-GB")} of ${shown.length.toLocaleString("en-GB")} (${share < 0.1 ? (share * 100).toFixed(1) : Math.floor(share * 100)}%)`;
+  }
+  let queued = false;
+  const onScroll = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; progress(); });
+  };
+  addEventListener("scroll", onScroll, { passive: true });
+  addEventListener("resize", onScroll);
   const watcher = new IntersectionObserver((es) => {
     if (!es[0].isIntersecting) return;
     draw(); watcher.unobserve($("more")); watcher.observe($("more")); // re-check: the sentinel may still be in view
