@@ -1,7 +1,7 @@
 "use strict";
 {
   const COVERS = "https://raw.githubusercontent.com/xlenore/ps2-covers/main/covers/default/";
-  const PAGE = 60;
+  const PAGE = { grid: 60, list: 20 };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const fold = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -56,6 +56,19 @@
   const years = [...tally((g) => g.year).keys()].sort();
   options("y0", "Any", years.map((y) => [y])); options("y1", "Any", years.map((y) => [y]));
 
+  const VIEW = "pal-ps2-view";
+  let view = "grid";
+  try { if (localStorage.getItem(VIEW) === "list") view = "list"; } catch { /* keep grid */ }
+  const meta = (g) => esc([g.year || "", g.genres[0]].filter(Boolean).join(" · ") || g.id);
+  const card = (g) => `<button class="card" data-id="${g.id}">${cover(g)}<strong>${esc(g.title)}</strong><small>${meta(g)}</small></button>`;
+  const row = (g) => `<article class="row">
+      <button class="thumb" data-id="${g.id}" tabindex="-1" aria-hidden="true">${cover(g)}</button>
+      <div><h3><button data-id="${g.id}">${esc(g.title)}</button></h3>
+        <p class="meta">${esc([g.year || "", g.genres.join(", "), g.dev, g.playersText].filter(Boolean).join(" · ") || g.id)}</p>
+        ${g.desc ? `<p>${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more</a></p>` : `<p class="meta">No description available.</p>`}
+        ${g.shots.length ? `<button class="shots" data-id="${g.id}" tabindex="-1" aria-hidden="true">${g.shots.slice(0, 4).map((s) => `<img alt="" loading="lazy" src="${esc(s)}">`).join("")}</button>` : ""}
+      </div></article>`;
+
   let list = "", shown = [], drawn = 0;
   const FIELDS = ["genre", "players", "y0", "y1", "lang", "pub", "nous", "full"];
   const val = (id) => ($(id).type === "checkbox" ? $(id).checked : $(id).value);
@@ -83,6 +96,8 @@
     $("count").textContent = `${shown.length.toLocaleString("en-GB")} ${shown.length === 1 ? "game" : "games"}`;
     $("random").disabled = !shown.length;
     $("grid").innerHTML = ""; drawn = 0;
+    $("grid").className = view;
+    for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.dataset.view === view);
     if (!shown.length) {
       $("grid").innerHTML = `<p class="empty">${!games.length ? "No data yet. Run “python crawl.py” to build data/games.js, then reload."
         : list && !saved[list].length ? `Your ${LISTS[list].toLowerCase()} list is empty. Open a game to add it.`
@@ -92,9 +107,8 @@
   }
   function draw() {
     if (drawn >= shown.length) return;
-    $("grid").insertAdjacentHTML("beforeend", shown.slice(drawn, drawn + PAGE).map((g) =>
-      `<button class="card" data-id="${g.id}">${cover(g)}<strong>${esc(g.title)}</strong><small>${esc([g.year || "", g.genres[0]].filter(Boolean).join(" · ") || g.id)}</small></button>`).join(""));
-    drawn += PAGE;
+    $("grid").insertAdjacentHTML("beforeend", shown.slice(drawn, drawn + PAGE[view]).map(view === "list" ? row : card).join(""));
+    drawn += PAGE[view];
   }
   const watcher = new IntersectionObserver((es) => {
     if (!es[0].isIntersecting) return;
@@ -128,7 +142,7 @@
     if (!g) { if (dlg.open) dlg.close(); return; }
     const facts = [
       ["Genre", g.genre], ["Developer", g.dev], ["Publisher", g.pub], ["Released", g.date && when(g.date)],
-      ["Players", g.playersText], ["Languages", g.langs.join(", ")], ["Features", (g.feats || []).join(", ")],
+      ["Players", g.playersText], ["Languages", g.langs.join(", ") || (g.unsure && "Not confirmed, probably English")], ["Features", (g.feats || []).join(", ")],
       ["Serials", g.serials.join(", ")], ["Also listed as", (g.aka || []).join(", ")],
     ].filter(([, v]) => v);
     const shots = g.shots || [];
@@ -140,7 +154,7 @@
         ${g.noUS ? `<p class="note">No US release found under this title, so it may be PAL-only. This is a title match, so a US version with a different name would be missed.</p>` : ""}
         ${g.desc ? `<p class="desc">${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more on PlayStation DataCenter</a></p>` : ""}
         <dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
-        ${g.desc ? "" : g.url ? `<p><a href="${esc(g.url)}" target="_blank" rel="noopener">Read the full entry on PlayStation DataCenter</a></p>` : `<p class="note">PlayStation DataCenter lists this game but has no details page for it yet.</p>`}
+        ${g.desc ? "" : g.url ? `<p><a href="${esc(g.url)}" target="_blank" rel="noopener">Read the full entry on PlayStation DataCenter</a></p>` : g.source ? `<p class="note">This game isn’t in PlayStation DataCenter’s list. <a href="${esc(g.source)}" target="_blank" rel="noopener">See the source for these facts</a>.</p>` : `<p class="note">PlayStation DataCenter lists this game but has no details page for it yet.</p>`}
       </div></div>`;
     if (!dlg.open) dlg.showModal();
     dlg.scrollTop = 0;
@@ -158,6 +172,9 @@
     else if (d.shot) {
       dlg.querySelector(".big img").src = d.shot;
       for (const x of dlg.querySelectorAll(".strip button")) x.setAttribute("aria-pressed", x === b);
+    } else if (d.view) {
+      view = d.view; apply();
+      try { localStorage.setItem(VIEW, view); } catch { /* this visit only */ }
     } else if (b.matches(".close")) dlg.close();
     else if ("list" in d) { list = d.list; counts(); apply(); }
     else if (b.id === "random") location.hash = shown[Math.floor(Math.random() * shown.length)].id;

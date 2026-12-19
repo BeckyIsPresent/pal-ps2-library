@@ -49,6 +49,19 @@ main { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; pa
 #count { margin: 0 auto 0 0; font-size: 20px; font-weight: 600; }
 .bar label { color: var(--soft); }
 #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 18px; }
+#grid.list { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.views { display: flex; }
+.views button:first-child { border-radius: 6px 0 0 6px; }
+.views button:last-child { border-radius: 0 6px 6px 0; }
+.row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 22px; padding: 22px 0; border-top: 1px solid var(--line); }
+.row button { background: none; border: 0; padding: 0; min-height: 0; text-align: left; }
+.row h3 { margin: 0 0 4px; font-size: 24px; line-height: 1.15; overflow-wrap: anywhere; }
+.row h3 button { font-weight: 700; }
+.row h3 button:hover { text-decoration: underline; }
+.row p { margin: 0 0 12px; max-width: 75ch; }
+.row .meta { color: var(--soft); }
+.row .thumb { align-self: start; }
+.row .shots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .card { display: block; text-align: left; background: none; border: 0; padding: 0; min-height: 0; border-radius: 4px; }
 .card strong { display: block; margin-top: 10px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .card small { display: block; font-size: 14px; color: var(--soft); }
@@ -91,5 +104,9 @@ footer p { margin: 0; max-width: 75ch; }
   .sheet { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .sheet .cover { width: 150px; }
   .sheet .side { order: 2; }
+  .row { grid-template-columns: 92px minmax(0, 1fr); gap: 14px; }
+  .row h3 { font-size: 20px; }
+  .row .cover span { font-size: 13px; }
+  .row .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   dl { grid-template-columns: 100px minmax(0, 1fr); }
 }

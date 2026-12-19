@@ -25,6 +25,9 @@ using the network.
 - Only some games have a details page on the source site. The rest show a title, languages, serial and cover.
 - "No US release found" compares titles, so a game renamed for the US can be flagged by mistake.
 
+- A few games are marked "Not confirmed, probably English", because the source site gives no language for them.
+- Two games missing from the source site were added by hand. They are in `EXTRA` in `crawl.py`, with sources.
+
 ## Credits
 
 - Game facts, short description excerpts and screenshots: [PlayStation DataCenter](https://psxdatacenter.com/psx2/pal_list2.html)

@@ -33,6 +33,22 @@ LANGS = {
     "R": "Russian", "FI": "Finnish", "FL": "Finnish", "PL": "Polish", "PO": "Polish", "J": "Japanese",
     "GR": "Greek", "CZ": "Czech", "H": "Hungarian", "HU": "Hungarian", "T": "Turkish", "CR": "Croatian",
 }
+# Listed with no language on the site, but the titles look English. Shown as "not confirmed".
+PROBABLY_ENGLISH = {
+    "SLES-52106", "SLES-53367", "SLES-54882", "SLES-51718", "SLES-52292", "SLES-51271",
+    "SLES-55509", "SLES-55346", "SLES-53402", "SLES-52857", "SLES-52533",
+}
+# Released in PAL regions but missing from the site's list. "source" backs up the facts.
+EXTRA = [
+    {"serials": ["SLES-53062"], "title": "Yu Yu Hakusho - Dark Tournament", "genre": "Fighting",
+     "dev": "Digital Fiction", "pub": "Atari", "date": "2005-07-15",
+     "langs": ["English", "French", "German", "Italian", "Spanish"],
+     "source": "https://wiki.pcsx2.net/Yu_Yu_Hakusho:_Dark_Tournament"},
+    {"serials": ["SCES-55464"], "title": "Hanuman - Boy Warrior", "genre": "Action / Adventure",
+     "dev": "Aurona Technologies", "pub": "Sony Computer Entertainment Europe", "date": "2009-03",
+     "langs": ["English", "Hindi"],
+     "source": "https://www.business-standard.com/article/press-releases/-hanuman-boy-warrior-launched-on-playstation2-109032600095_1.html"},
+]
 SERIAL = re.compile(r"S[CL][A-Z]{2}-\d{5}")
 MONTHS = {m: i + 1 for i, m in enumerate(
     "january february march april may june july august september october november december".split())}
@@ -205,12 +221,12 @@ def parse_game(page, url):
 
 
 GENRES = [  # first matching patterns become filter tags; the site's own wording is kept in "genre"
-    ("Shooter", r"shoot|fps|light ?gun"), ("Racing", r"rac(e|ing)|driving"), ("Sports", r"sport|football|soccer|golf|tennis|basket|baseball|hockey|rugby|cricket|snooker|pool|bowling|fishing|skate|snowboard|olympic|athlet|darts|boxing"),
+    ("Shooter", r"shoot|fps|\bgun\b|light ?gun"), ("Racing", r"rac(e|ing)|driving"), ("Sports", r"sport|football|soccer|golf|tennis|basket|baseball|hockey|rugby|cricket|snooker|pool|bowling|fishing|skate|snowboard|olympic|athlet|darts|boxing|skiing"),
     ("Fighting", r"fight|wrestl|beat.?em"), ("RPG", r"\brpg|role"), ("Platform", r"platform"),
     ("Survival horror", r"horror"), ("Stealth", r"stealth"), ("Strategy", r"strateg|tactic"),
     ("Simulation", r"simulat|\bsim\b|management"), ("Puzzle", r"puzzle"), ("Rhythm and music", r"music|rhythm|danc|karaoke|sing"),
     ("Party and quiz", r"party|quiz|trivia|mini.?game"), ("Board and card", r"board|card|chess|casino|gambling|poker"),
-    ("Compilation", r"compilation|collection"), ("Adventure", r"adventure"), ("Action", r"action"),
+    ("Pinball and arcade", r"pinball|breakout|arcade"), ("Compilation", r"compilation|collection"), ("Adventure", r"adventure"), ("Action", r"action"),
 ]
 
 
@@ -237,6 +253,7 @@ def build(entries, us_titles):
             "players": info.get("players"), "playersText": info.get("playersText", ""),
             "langs": list(dict.fromkeys(LANGS[c] for c in codes if c in LANGS)),
             "feats": info.get("feats", []), "desc": info.get("desc", ""), "shots": info.get("shots", []),
+            "unsure": serials[0] in PROBABLY_ENGLISH,
             "full": bool(info), "url": BASE + link if info else None,
             "noUS": title not in us_titles and name not in us_titles,
         }
@@ -252,6 +269,21 @@ def build(entries, us_titles):
         best["langs"] = list(dict.fromkeys(best["langs"] + other["langs"]))
         best["noUS"] = best["noUS"] and other["noUS"]
         games[k] = best
+
+    listed = {s for g in games.values() for s in g["serials"]}
+    for e in EXTRA:
+        if not listed & set(e["serials"]):  # skip once the site adds the game itself
+            games[key(e["title"])] = {
+                "id": e["serials"][0], "players": None, "playersText": "", "feats": [], "desc": "", "shots": [],
+                "full": False, "unsure": False, "url": None, "noUS": e["title"] not in us_titles, **e,
+                "genres": [n for n, p in GENRES if re.search(p, e["genre"], re.I)],
+            }
+
+    seen = Counter()
+    for g in games.values():  # the site sometimes lists one serial under two titles
+        seen[g["id"]] += 1
+        if seen[g["id"]] > 1:
+            g["id"] += f"-{seen[g['id']]}"
 
     result = sorted(games.values(), key=lambda g: g["title"].lower())
     OUT.parent.mkdir(exist_ok=True)
@@ -275,8 +307,8 @@ def main():
 
     pal = list(rows(decode(fetch("plist2.html")[0])))
     us = Titles(t for _, t, _, _ in rows(decode(fetch("ulist2.html")[0])))
-    english = [r for r in pal if "E" in r[2]]
-    blank = sum(not r[2] for r in pal)
+    english = [r for r in pal if "E" in r[2] or r[0][0] in PROBABLY_ENGLISH]
+    blank = sum(not r[2] and r[0][0] not in PROBABLY_ENGLISH for r in pal)
     links = list(dict.fromkeys(r[3] for r in english if r[3]))
     print(f"{len(pal)} PAL releases, {len(english)} with English, {len(links)} info pages; {blank} skipped with no language listed", flush=True)
 
