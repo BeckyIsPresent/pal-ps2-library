@@ -103,14 +103,24 @@ dd { margin: 0; overflow-wrap: anywhere; }
 #sorter::backdrop { background: var(--bg); }
 html:has(#sorter[open]) { overflow: hidden; }
 #sorter[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-.sorthead { display: flex; align-items: center; justify-content: space-between; padding: 10px max(3vw, 16px); border-bottom: 1px solid var(--line); }
+.sorthead { display: flex; align-items: center; justify-content: space-between; padding: 8px max(2vw, 16px); border-bottom: 1px solid var(--line); }
 .sorthead p { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
-#sortgame { overflow-y: auto; display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); gap: 32px; align-content: start; width: 100%; max-width: 1200px; margin: 0 auto; padding: 26px max(3vw, 16px); }
-#sortgame h2 { font-size: clamp(26px, 4vw, 42px); line-height: 1.08; margin: 0 0 8px; overflow-wrap: anywhere; }
-#sortgame .meta { color: var(--soft); margin: 0 0 14px; }
-#sortgame .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 760px; }
+/* Four 4:3 screenshots make one 4:3 block, so its width follows from the height left on screen. */
+#sortgame { --shots: min(64vw, (100dvh - 208px) * 4 / 3); overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr) var(--shots); gap: clamp(20px, 2.5vw, 48px); align-content: safe center; align-items: center; padding: 16px max(2vw, 16px); }
+#sortgame h2 { font-size: clamp(26px, 2.6vw, 48px); line-height: 1.08; margin: 0 0 8px; overflow-wrap: anywhere; }
+#sortgame .meta { color: var(--soft); font-size: clamp(16px, 1vw, 19px); margin: 0 0 12px; }
+#sortgame .desc { font-size: clamp(16px, 1.1vw, 20px); margin: 0; }
+#sortgame .credit { margin: 6px 0 0; }
+.sortinfo { display: grid; gap: 18px; }
+/* cover height (736:512) is what the text leaves over */
+.sortcover { width: clamp(110px, (100dvh - 375px - 3.3vw) * .695, 100%); }
+#sortgame .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#sortgame.n1 .shots { grid-template-columns: 1fr; }
+#sortgame.n0 { grid-template-columns: minmax(0, 1100px); justify-content: center; }
+.n0 .sortinfo { grid-template-columns: auto minmax(0, 1fr); gap: 40px; align-items: center; }
+.n0 .sortcover { width: min(40vw, 50dvh); }
 .sortend { grid-column: 1 / -1; text-align: center; padding: 12vh 0; font-size: 18px; }
-.sortbar { display: grid; grid-template-columns: repeat(3, minmax(0, 2fr)) repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 1200px; margin: 0 auto; padding: 12px max(3vw, 16px) 16px; }
+.sortbar { display: grid; grid-template-columns: repeat(3, minmax(0, 2fr)) repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px max(2vw, 16px) 16px; }
 .sortbar button { min-height: 56px; padding: 4px 8px; font-size: 18px; line-height: 1.15; font-weight: 600; }
 .sortbar button:disabled { opacity: .4; cursor: default; }
 .sortbar [data-sort=nostalgia], .sortbar [data-sort=cool] { border-color: #6c3; }
@@ -129,6 +139,9 @@ footer p { margin: 0; max-width: 75ch; }
   main { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   #filters { position: static; }
   #form { grid-template-columns: 1fr 1fr; align-items: end; }
+  #sortgame, #sortgame.n0 { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; }
+  .sortinfo, .n0 .sortinfo { grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+  .sortcover { width: clamp(104px, 24vw, 200px); }
 }
 @media (max-width: 600px) {
   #tabs { flex: 1 1 100%; gap: 4px; padding: 0; }
@@ -144,8 +157,6 @@ footer p { margin: 0; max-width: 75ch; }
   .row .picks button { min-height: 40px; font-size: 14px; }
   .row .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   dl { grid-template-columns: 100px minmax(0, 1fr); }
-  #sortgame { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 16px; }
-  .sortcover { width: 110px; }
   .sortbar { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
   .sortbar button { grid-column: span 2; font-size: 16px; }
   .sortbar [data-sort=back], .sortbar [data-sort=skip] { grid-column: span 3; min-height: 44px; }

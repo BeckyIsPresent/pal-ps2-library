@@ -234,13 +234,14 @@
   function sortShow() {
     const g = queue[at], n = (x) => x.toLocaleString("en-GB");
     $("sortcount").textContent = g ? `Game ${n(at + 1)} of ${n(queue.length)}` : "";
-    $("sortgame").innerHTML = g ? `<div class="sortcover">${cover(g, true)}</div>
+    $("sortgame").innerHTML = g ? `<div class="sortinfo"><div class="sortcover">${cover(g, true)}</div>
       <div><h2>${esc(g.title)}</h2>
         <p class="meta">${score(g)}${esc([g.year || "", g.genres.join(", "), g.dev, g.playersText].filter(Boolean).join(" · ") || g.id)}</p>
         ${g.desc ? `<p class="desc">${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more</a></p>` : ""}
-        ${g.shots.length ? `<div class="shots">${sample(g).map((s) => `<img alt="" src="${esc(s)}">`).join("")}</div>${credit(g)}` : `<p class="meta">No screenshots available.</p>`}
-      </div>` : `<div class="sortend"><h2>${queue.length ? "That’s all of them" : "Nothing left to sort here"}</h2>
+        ${g.shots.length ? "" : `<p class="meta">No screenshots available.</p>`}
+      </div></div>${g.shots.length ? `<div class="sortshots"><div class="shots">${sample(g).map((s) => `<img alt="" src="${esc(s)}">`).join("")}</div>${credit(g)}</div>` : ""}` : `<div class="sortend"><h2>${queue.length ? "That’s all of them" : "Nothing left to sort here"}</h2>
         <p>${queue.length ? "You’ve reached the end. Any games you skipped will come up again next time." : "Every game in this list already has a pick, or no games match your filters."}</p></div>`;
+    $("sortgame").className = !g ? "" : g.shots.length ? `n${sample(g).length}` : "n0";
     $("sortgame").scrollTop = 0;
     for (const b of sorter.querySelectorAll(".sortbar button")) {
       const k = b.dataset.sort;
