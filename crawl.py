@@ -10,6 +10,7 @@ Delete a cached file to fetch it again. Standard library only.
 import argparse
 import datetime as dt
 import difflib
+import hashlib
 import html
 import json
 import re
@@ -230,6 +231,20 @@ GENRES = [  # first matching patterns become filter tags; the site's own wording
 ]
 
 
+def stamp():
+    """Tag file links in index.html with a content hash, so browsers never mix old and new versions."""
+    page = ROOT / "index.html"
+
+    def tag(m):
+        digest = hashlib.sha1((ROOT / m[2]).read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:8]
+        return f'{m[1]}"{m[2]}?v={digest}"'
+
+    old = page.read_text(encoding="utf-8")
+    new = re.sub(r'((?:src|href)=)"(style\.css|app\.js|data/games\.js)(?:\?v=\w+)?"', tag, old)
+    if new != old:
+        page.write_text(new, encoding="utf-8", newline="\n")
+
+
 def build(entries, us_titles):
     games, missing, unmatched = {}, 0, Counter()
     for serials, title, codes, link in entries:
@@ -289,6 +304,7 @@ def build(entries, us_titles):
     OUT.parent.mkdir(exist_ok=True)
     data = {"generated": dt.date.today().isoformat(), "games": result}
     OUT.write_text("window.GAMES = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+    stamp()
     n = len(result)
     print(f"{len(entries)} English PAL releases -> {n} games ({OUT.stat().st_size // 1024} KB)")
     for label, f in (("full details", "full"), ("genre", "genres"), ("date", "date"), ("players", "players"), ("description", "desc"), ("screenshots", "shots"), ("no US release found", "noUS")):

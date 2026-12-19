@@ -20,6 +20,9 @@ It fetches about 860 pages, one at a time with a pause between them, and writes 
 Pages are kept in `cache/`, so you can stop and restart it. `python crawl.py --build` rebuilds without
 using the network.
 
+After changing `app.js` or `style.css`, run `python crawl.py --build` before pushing. It updates the version
+tags in `index.html`, so visitors don't get a mix of old and new files.
+
 ## Good to know
 
 - Only some games have a details page on the source site. The rest show a title, languages, serial and cover.

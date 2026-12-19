@@ -91,8 +91,6 @@
       const d = (a.date || "").localeCompare(b.date || "");
       return (sort === "new" ? -d : d) || title(a, b);
     });
-    const filtering = list || words.length || FIELDS.some((k) => f[k]);
-    $("hero").hidden = !!filtering || !$("hero").innerHTML;
     $("count").textContent = `${shown.length.toLocaleString("en-GB")} ${shown.length === 1 ? "game" : "games"}`;
     $("random").disabled = !shown.length;
     $("grid").innerHTML = ""; drawn = 0;
@@ -120,14 +118,6 @@
       b.setAttribute("aria-pressed", b.dataset.list === list);
       if (b.dataset.list) b.querySelector("b").textContent = saved[b.dataset.list].length || "";
     }
-  }
-
-  // ---- featured game -----------------------------------------------------
-  const pool = games.filter((g) => g.shots?.length >= 4);
-  if (pool.length) {
-    const g = pool[Math.floor(Math.random() * pool.length)];
-    $("hero").innerHTML = `${cover(g, true)}<div><h2>${esc(g.title)}</h2><p>${esc([g.genres.join(", "), g.dev, g.year].filter(Boolean).join(" · "))}</p><button class="go" data-id="${g.id}">View game</button></div>
-      <div class="shots">${g.shots.slice(0, 4).map((s) => `<img alt="" src="${esc(s)}">`).join("")}</div>`;
   }
 
   // ---- game page ---------------------------------------------------------
