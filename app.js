@@ -73,12 +73,25 @@
   try { if (localStorage.getItem(VIEW) === "list") view = "list"; } catch { /* keep grid */ }
   const meta = (g) => esc([g.year || "", g.genres[0]].filter(Boolean).join(" · ") || g.id);
   const card = (g) => `<button class="card" data-id="${g.id}">${cover(g)}<strong>${esc(g.title)}</strong><small>${score(g)}${meta(g)}</small></button>`;
+  // Four screenshots for a list row, random on each visit. The site's first few are often the intro video,
+  // so skip them when there are enough others. A US image (in English) keeps its place at the front.
+  const sample = (g) => {
+    if (g.sample) return g.sample;
+    const lead = g.snap ? g.shots.slice(0, 1) : [];
+    let rest = g.shots.slice(lead.length);
+    if (rest.length >= 8) rest = rest.slice(4);
+    for (let i = rest.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [rest[i], rest[j]] = [rest[j], rest[i]];
+    }
+    return (g.sample = [...lead, ...rest].slice(0, 4));
+  };
   const row = (g) => `<article class="row">
       <button class="thumb" data-id="${g.id}" tabindex="-1" aria-hidden="true">${cover(g)}</button>
       <div><h3><button data-id="${g.id}">${esc(g.title)}</button></h3>
         <p class="meta">${score(g)}${esc([g.year || "", g.genres.join(", "), g.dev, g.playersText].filter(Boolean).join(" · ") || g.id)}</p>
         ${g.desc ? `<p>${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more</a></p>` : `<p class="meta">No description available.</p>`}
-        ${g.shots.length ? `<button class="shots" data-id="${g.id}" tabindex="-1" aria-hidden="true">${g.shots.slice(0, 4).map((s) => `<img alt="" loading="lazy" src="${esc(s)}">`).join("")}</button>${credit(g)}` : ""}
+        ${g.shots.length ? `<button class="shots" data-id="${g.id}" tabindex="-1" aria-hidden="true">${sample(g).map((s) => `<img alt="" loading="lazy" src="${esc(s)}">`).join("")}</button>${credit(g)}` : ""}
         ${prices(g)}
         <button class="wish" data-toggle="wish" data-game="${g.id}" aria-pressed="${has("wish", g.id)}" aria-label="Wishlist: ${esc(g.title)}">Wishlist</button>
       </div></article>`;
@@ -154,7 +167,7 @@
         <div class="lists">${Object.entries(LISTS).map(([k, n]) => `<button data-toggle="${k}" data-game="${g.id}" aria-pressed="${has(k, g.id)}">${n}</button>`).join("")}</div></div>
       <div><h2>${esc(g.title)}</h2><button class="close" aria-label="Close">×</button>
         ${shots.length ? `<div class="big"><img alt="Screenshot of ${esc(g.title)}" src="${esc(shots[0])}"></div>
-        ${shots.length < 2 ? "" : `<div class="strip">${shots.slice(0, 12).map((s, i) => `<button data-shot="${esc(s)}" aria-pressed="${!i}" aria-label="Screenshot ${i + 1}"><img alt="" loading="lazy" src="${esc(s)}"></button>`).join("")}</div>`}${credit(g)}` : ""}
+        ${shots.length < 2 ? "" : `<div class="strip">${shots.map((s, i) => `<button data-shot="${esc(s)}" aria-pressed="${!i}" aria-label="Screenshot ${i + 1}"><img alt="" loading="lazy" src="${esc(s)}"></button>`).join("")}</div>`}${credit(g)}` : ""}
         ${g.noUS ? `<p class="note">No US release found under this title, so it may be PAL-only. This is a title match, so a US version with a different name would be missed.</p>` : ""}
         ${g.desc ? `<p class="desc">${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more on PlayStation DataCenter</a></p>` : ""}
         ${g.mc ? `<p class="scoreline">${score(g)} Metacritic score, PS2 version <span class="credit">(from <a href="https://en.wikipedia.org/wiki/${encodeURIComponent(g.wiki.replace(/ /g, "_"))}" target="_blank" rel="noopener">Wikipedia</a>)</span></p>` : ""}
