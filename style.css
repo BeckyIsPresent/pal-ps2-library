@@ -105,20 +105,19 @@ html:has(#sorter[open]) { overflow: hidden; }
 #sorter[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .sorthead { display: flex; align-items: center; justify-content: space-between; padding: 8px max(2vw, 16px); border-bottom: 1px solid var(--line); }
 .sorthead p { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
-/* Four 4:3 screenshots make one 4:3 block, so its width follows from the height left on screen. */
-#sortgame { --shots: min(64vw, (100dvh - 208px) * 4 / 3); overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr) var(--shots); gap: clamp(20px, 2.5vw, 48px); align-content: safe center; align-items: center; padding: 16px max(2vw, 16px); }
-#sortgame h2 { font-size: clamp(26px, 2.6vw, 48px); line-height: 1.08; margin: 0 0 8px; overflow-wrap: anywhere; }
-#sortgame .meta { color: var(--soft); font-size: clamp(16px, 1vw, 19px); margin: 0 0 12px; }
+/* Two 4:3 screenshots stacked on each side of the cover, as wide as the height left on screen allows. */
+#sortgame { --high: calc(100dvh - 180px); --shot: min(34vw, (var(--high) - 12px) * 2 / 3); overflow-y: auto; display: grid; grid-template-columns: var(--shot) minmax(0, clamp(360px, 15vw + 190px, 500px)) var(--shot); grid-template-rows: minmax(0, 1fr); gap: clamp(18px, 2vw, 40px); justify-content: center; align-items: center; padding: 16px max(2vw, 16px); }
+#sortgame.n1 { grid-template-columns: min(62vw, var(--high) * 4 / 3) minmax(0, clamp(360px, 15vw + 190px, 500px)); }
+#sortgame.n0 { grid-template-columns: minmax(0, 700px); }
+#sortgame h2 { font-size: clamp(26px, 2.4vw, 44px); line-height: 1.08; margin: 0 0 8px; overflow-wrap: anywhere; }
+#sortgame .meta { color: var(--soft); font-size: clamp(16px, 1vw, 19px); margin: 0 0 10px; }
 #sortgame .desc { font-size: clamp(16px, 1.1vw, 20px); margin: 0; }
-#sortgame .credit { margin: 6px 0 0; }
-.sortinfo { display: grid; gap: 18px; }
-/* cover height (736:512) is what the text leaves over */
-.sortcover { width: clamp(110px, (100dvh - 375px - 3.3vw) * .695, 100%); }
-#sortgame .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-#sortgame.n1 .shots { grid-template-columns: 1fr; }
-#sortgame.n0 { grid-template-columns: minmax(0, 1100px); justify-content: center; }
-.n0 .sortinfo { grid-template-columns: auto minmax(0, 1fr); gap: 40px; align-items: center; }
-.n0 .sortcover { width: min(40vw, 50dvh); }
+#sortgame .credit { margin: 8px 0 0; }
+#sortgame .shots { display: grid; gap: 12px; }
+/* the cover takes whatever height the text leaves */
+.sortinfo { display: flex; flex-direction: column; justify-content: center; gap: 16px; height: 100%; text-align: center; }
+.sortcover { flex: 0 1 60dvh; min-height: 150px; display: flex; justify-content: center; }
+.sortcover .cover { height: 100%; }
 .sortend { grid-column: 1 / -1; text-align: center; padding: 12vh 0; font-size: 18px; }
 .sortbar { display: grid; grid-template-columns: repeat(3, minmax(0, 2fr)) repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px max(2vw, 16px) 16px; }
 .sortbar button { min-height: 56px; padding: 4px 8px; font-size: 18px; line-height: 1.15; font-weight: 600; }
@@ -139,9 +138,11 @@ footer p { margin: 0; max-width: 75ch; }
   main { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   #filters { position: static; }
   #form { grid-template-columns: 1fr 1fr; align-items: end; }
-  #sortgame, #sortgame.n0 { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; }
-  .sortinfo, .n0 .sortinfo { grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
-  .sortcover { width: clamp(104px, 24vw, 200px); }
+  #sortgame { grid-template-columns: 1fr 1fr; grid-template-rows: auto; align-content: start; align-items: start; gap: 12px; }
+  #sortgame.n1, #sortgame.n0 { grid-template-columns: minmax(0, 1fr); }
+  .sortinfo { order: -1; grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; height: auto; text-align: left; }
+  .sortcover { width: clamp(104px, 24vw, 200px); display: block; }
+  .sortcover .cover { height: auto; }
 }
 @media (max-width: 600px) {
   #tabs { flex: 1 1 100%; gap: 4px; padding: 0; }
