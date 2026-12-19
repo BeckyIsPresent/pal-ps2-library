@@ -70,6 +70,7 @@ dialog::backdrop { background: #08071acc; }
 dl { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px 14px; margin: 0 0 18px; }
 dt { color: var(--soft); }
 dd { margin: 0; overflow-wrap: anywhere; }
+.desc { font-size: 17px; max-width: 68ch; margin: 0 0 18px; }
 .note { background: var(--panel); border-radius: 6px; padding: 12px 14px; margin: 0 0 18px; }
 footer { padding: 24px max(3vw, 16px) 40px; background: var(--panel); color: var(--soft); }
 footer p { margin: 0; max-width: 75ch; }

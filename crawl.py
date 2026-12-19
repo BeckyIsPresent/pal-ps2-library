@@ -158,6 +158,22 @@ def parse_date(value):
     return f"{year.group()}-{month:02}"
 
 
+def excerpt(page, limit=240):
+    """The opening of the site's description, kept short on purpose: the full text is theirs, so we link to it."""
+    m = re.search(r"<!--\s*Game Description Sectional\s*-->(.*?)(?:<!--\s*Game Features Table|</table>)", page, re.S | re.I)
+    if not m:
+        return ""
+    body = re.split(r"manufacturer'?s description", m.group(1), flags=re.I)[0]
+    paras = [text(p) for p in re.split(r"<br\s*/?>|</?p\b[^>]*>|</?[uo]l\b[^>]*>|</li>", body, flags=re.I)]
+    para = next((p for p in paras if len(p) >= 60 and not p.endswith(":")), "")
+    if len(para) <= limit:
+        return para
+    ends = [e.end() for e in re.finditer(r"(?<!\b[A-Z])(?<!\bvs)(?<!\bDr)(?<!\bMr)[.!?][\"')\]]*(?=\s)", para[:limit + 1])]
+    if ends and ends[-1] >= 80:
+        return para[:ends[-1]]
+    return para[:limit].rsplit(" ", 1)[0].rstrip(" ,;:-") + "…"
+
+
 def parse_game(page, url):
     cells = [text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", re.sub(r"<!--.*?-->", "", page, flags=re.S), re.S | re.I)]
 
@@ -184,7 +200,7 @@ def parse_game(page, url):
         "title": after("OFFICIAL TITLE"), "genre": after("GENRE"), "dev": after("DEVELOPER"),
         "pub": after("PUBLISHER"), "date": parse_date(after("DATE RELEASED")),
         "playersText": players, "players": max(counts) if counts and max(counts) < 100 else None,
-        "feats": feats, "shots": [urljoin(url, s) for s in dict.fromkeys(shots)],
+        "feats": feats, "desc": excerpt(page), "shots": [urljoin(url, s) for s in dict.fromkeys(shots)],
     }
 
 
@@ -220,7 +236,7 @@ def build(entries, us_titles):
             "genres": tags, "dev": info.get("dev", ""), "pub": info.get("pub", ""), "date": info.get("date"),
             "players": info.get("players"), "playersText": info.get("playersText", ""),
             "langs": list(dict.fromkeys(LANGS[c] for c in codes if c in LANGS)),
-            "feats": info.get("feats", []), "shots": info.get("shots", []),
+            "feats": info.get("feats", []), "desc": info.get("desc", ""), "shots": info.get("shots", []),
             "full": bool(info), "url": BASE + link if info else None,
             "noUS": title not in us_titles and name not in us_titles,
         }
@@ -231,6 +247,7 @@ def build(entries, us_titles):
             continue
         # Same title again (re-release or another edition): one tile, all serials.
         best, other = (game, old) if game["full"] and not old["full"] else (old, game)
+        best["id"] = old["id"]  # keep the id stable as more pages are fetched
         best["serials"] = list(dict.fromkeys(best["serials"] + other["serials"]))
         best["langs"] = list(dict.fromkeys(best["langs"] + other["langs"]))
         best["noUS"] = best["noUS"] and other["noUS"]
@@ -242,7 +259,7 @@ def build(entries, us_titles):
     OUT.write_text("window.GAMES = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
     n = len(result)
     print(f"{len(entries)} English PAL releases -> {n} games ({OUT.stat().st_size // 1024} KB)")
-    for label, f in (("full details", "full"), ("genre", "genres"), ("date", "date"), ("players", "players"), ("screenshots", "shots"), ("no US release found", "noUS")):
+    for label, f in (("full details", "full"), ("genre", "genres"), ("date", "date"), ("players", "players"), ("description", "desc"), ("screenshots", "shots"), ("no US release found", "noUS")):
         print(f"  {label}: {sum(bool(g[f]) for g in result)}")
     if missing:
         print(f"  info pages not fetched or missing on the site: {missing}")

@@ -8,7 +8,9 @@
 
   const DB = window.GAMES || { games: [] };
   const games = DB.games;
-  const byId = new Map(games.map((g) => [g.id, g]));
+  // Any serial finds its game, so links and saved lists survive a change of main serial.
+  const byId = new Map(games.flatMap((g) => g.serials.map((s) => [s, g])));
+  for (const g of games) byId.set(g.id, g);
   for (const g of games) {
     g.hay = fold([g.title, ...(g.aka || []), ...g.serials, g.dev, g.pub].filter(Boolean).join(" "));
     g.year = g.date ? +g.date.slice(0, 4) : 0;
@@ -19,7 +21,7 @@
   const LISTS = { wish: "Wishlist", own: "Owned", done: "Played" };
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* storage unavailable or corrupt */ }
-  for (const k in LISTS) saved[k] = Array.isArray(saved[k]) ? saved[k] : [];
+  for (const k in LISTS) saved[k] = [...new Set((Array.isArray(saved[k]) ? saved[k] : []).map((s) => byId.get(s)?.id || s))];
   const has = (list, id) => saved[list].includes(id);
   function toggle(list, id) {
     saved[list] = has(list, id) ? saved[list].filter((x) => x !== id) : [...saved[list], id];
@@ -136,8 +138,9 @@
         ${shots.length ? `<div class="big"><img alt="Screenshot of ${esc(g.title)}" src="${esc(shots[0])}"></div>
         <div class="strip">${shots.slice(0, 12).map((s, i) => `<button data-shot="${esc(s)}" aria-pressed="${!i}" aria-label="Screenshot ${i + 1}"><img alt="" loading="lazy" src="${esc(s)}"></button>`).join("")}</div>` : ""}
         ${g.noUS ? `<p class="note">No US release found under this title, so it may be PAL-only. This is a title match, so a US version with a different name would be missed.</p>` : ""}
+        ${g.desc ? `<p class="desc">${esc(g.desc)} <a href="${esc(g.url)}" target="_blank" rel="noopener">Read more on PlayStation DataCenter</a></p>` : ""}
         <dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
-        ${g.url ? `<p><a href="${esc(g.url)}" target="_blank" rel="noopener">Read the full entry on PlayStation DataCenter</a></p>` : `<p class="note">PlayStation DataCenter lists this game but has no details page for it yet.</p>`}
+        ${g.desc ? "" : g.url ? `<p><a href="${esc(g.url)}" target="_blank" rel="noopener">Read the full entry on PlayStation DataCenter</a></p>` : `<p class="note">PlayStation DataCenter lists this game but has no details page for it yet.</p>`}
       </div></div>`;
     if (!dlg.open) dlg.showModal();
     dlg.scrollTop = 0;
