@@ -1,0 +1,33 @@
+# PAL PS2 library
+
+A Steam-style browser for PAL PlayStation 2 games with English support. Search, filter by genre, year,
+players, language and publisher, look at screenshots, and keep wishlist, owned and played lists.
+
+## Use it
+
+Download the repo (Code > Download ZIP), unzip it and open `index.html`. There is nothing to install.
+You need to be online, because covers and screenshots load from the web.
+
+Your lists are saved in your own browser. They are not shared with anyone else who uses the site.
+
+## Update the data
+
+Needs Python 3, no extra packages:
+
+    python crawl.py
+
+It fetches about 860 pages, one at a time with a pause between them, and writes `data/games.js`.
+Pages are kept in `cache/`, so you can stop and restart it. `python crawl.py --build` rebuilds without
+using the network.
+
+## Good to know
+
+- Only some games have a details page on the source site. The rest show a title, languages, serial and cover.
+- "No US release found" compares titles, so a game renamed for the US can be flagged by mistake.
+
+## Credits
+
+- Game facts and screenshots: [PlayStation DataCenter](https://psxdatacenter.com/psx2/pal_list2.html)
+- Covers: [xlenore/ps2-covers](https://github.com/xlenore/ps2-covers)
+
+This is an unofficial fan project. Artwork and game names belong to their publishers.

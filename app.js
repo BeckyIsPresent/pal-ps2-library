@@ -1,0 +1,182 @@
+"use strict";
+{
+  const COVERS = "https://raw.githubusercontent.com/xlenore/ps2-covers/main/covers/default/";
+  const PAGE = 60;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const fold = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+  const DB = window.GAMES || { games: [] };
+  const games = DB.games;
+  const byId = new Map(games.map((g) => [g.id, g]));
+  for (const g of games) {
+    g.hay = fold([g.title, ...(g.aka || []), ...g.serials, g.dev, g.pub].filter(Boolean).join(" "));
+    g.year = g.date ? +g.date.slice(0, 4) : 0;
+  }
+
+  // ---- saved lists -------------------------------------------------------
+  const KEY = "pal-ps2-lists";
+  const LISTS = { wish: "Wishlist", own: "Owned", done: "Played" };
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* storage unavailable or corrupt */ }
+  for (const k in LISTS) saved[k] = Array.isArray(saved[k]) ? saved[k] : [];
+  const has = (list, id) => saved[list].includes(id);
+  function toggle(list, id) {
+    saved[list] = has(list, id) ? saved[list].filter((x) => x !== id) : [...saved[list], id];
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* keep in memory */ }
+  }
+
+  // ---- covers: try each serial in turn, the title underneath is the fallback
+  const cover = (g, eager) =>
+    `<div class="cover"><span aria-hidden="true">${esc(g.title)}</span><img alt="" ${eager ? "" : 'loading="lazy"'} src="${COVERS}${esc(g.serials[0])}.jpg" data-rest="${esc(g.serials.slice(1, 4).join(" "))}"></div>`;
+  document.addEventListener("error", (e) => {
+    const img = e.target;
+    if (img.tagName !== "IMG") return;
+    const rest = (img.dataset.rest || "").split(" ").filter(Boolean);
+    if (rest.length) { img.dataset.rest = rest.slice(1).join(" "); img.src = COVERS + rest[0] + ".jpg"; }
+    else if (img.closest(".strip")) img.closest("button").remove();
+    else img.remove();
+  }, true);
+
+  // ---- filters -----------------------------------------------------------
+  const tally = (get) => {
+    const m = new Map();
+    for (const g of games) for (const v of [get(g)].flat()) if (v) m.set(v, (m.get(v) || 0) + 1);
+    return m;
+  };
+  const options = (id, any, entries) => {
+    $(id).innerHTML = `<option value="">${any}</option>` + entries.map(([v, n]) => `<option value="${esc(v)}">${esc(v)}${n ? ` (${n})` : ""}</option>`).join("");
+  };
+  const alpha = (m) => [...m].sort((a, b) => a[0].localeCompare(b[0]));
+  options("genre", "Any", alpha(tally((g) => g.genres)));
+  options("lang", "Any", alpha(tally((g) => g.langs.filter((l) => l !== "English"))));
+  options("pub", "Any", alpha(tally((g) => g.pub)).filter(([, n]) => n > 2));
+  const years = [...tally((g) => g.year).keys()].sort();
+  options("y0", "Any", years.map((y) => [y])); options("y1", "Any", years.map((y) => [y]));
+
+  let list = "", shown = [], drawn = 0;
+  const FIELDS = ["genre", "players", "y0", "y1", "lang", "pub", "nous", "full"];
+  const val = (id) => ($(id).type === "checkbox" ? $(id).checked : $(id).value);
+
+  function apply() {
+    const f = Object.fromEntries(FIELDS.map((k) => [k, val(k)]));
+    const words = fold($("q").value).split(/\s+/).filter(Boolean);
+    shown = games.filter((g) =>
+      (!list || has(list, g.id)) &&
+      words.every((w) => g.hay.includes(w)) &&
+      (!f.genre || g.genres.includes(f.genre)) &&
+      (!f.players || (f.players === "1" ? g.players === 1 : g.players >= +f.players)) &&
+      (!f.y0 || (g.year && g.year >= +f.y0)) && (!f.y1 || (g.year && g.year <= +f.y1)) &&
+      (!f.lang || g.langs.includes(f.lang)) && (!f.pub || g.pub === f.pub) &&
+      (!f.nous || g.noUS) && (!f.full || g.full));
+    const sort = $("sort").value;
+    const title = (a, b) => a.title.localeCompare(b.title, "en", { numeric: true });
+    shown.sort(sort === "title" ? title : (a, b) => {
+      if (!a.date !== !b.date) return a.date ? -1 : 1;
+      const d = (a.date || "").localeCompare(b.date || "");
+      return (sort === "new" ? -d : d) || title(a, b);
+    });
+    const filtering = list || words.length || FIELDS.some((k) => f[k]);
+    $("hero").hidden = !!filtering || !$("hero").innerHTML;
+    $("count").textContent = `${shown.length.toLocaleString("en-GB")} ${shown.length === 1 ? "game" : "games"}`;
+    $("random").disabled = !shown.length;
+    $("grid").innerHTML = ""; drawn = 0;
+    if (!shown.length) {
+      $("grid").innerHTML = `<p class="empty">${!games.length ? "No data yet. Run “python crawl.py” to build data/games.js, then reload."
+        : list && !saved[list].length ? `Your ${LISTS[list].toLowerCase()} list is empty. Open a game to add it.`
+        : "No games match. Try removing a filter."}</p>`;
+    }
+    draw();
+  }
+  function draw() {
+    if (drawn >= shown.length) return;
+    $("grid").insertAdjacentHTML("beforeend", shown.slice(drawn, drawn + PAGE).map((g) =>
+      `<button class="card" data-id="${g.id}">${cover(g)}<strong>${esc(g.title)}</strong><small>${esc([g.year || "", g.genres[0]].filter(Boolean).join(" · ") || g.id)}</small></button>`).join(""));
+    drawn += PAGE;
+  }
+  const watcher = new IntersectionObserver((es) => {
+    if (!es[0].isIntersecting) return;
+    draw(); watcher.unobserve($("more")); watcher.observe($("more")); // re-check: the sentinel may still be in view
+  }, { rootMargin: "800px" });
+
+  function counts() {
+    for (const b of document.querySelectorAll("#tabs button")) {
+      b.setAttribute("aria-pressed", b.dataset.list === list);
+      if (b.dataset.list) b.querySelector("b").textContent = saved[b.dataset.list].length || "";
+    }
+  }
+
+  // ---- featured game -----------------------------------------------------
+  const pool = games.filter((g) => g.shots?.length >= 4);
+  if (pool.length) {
+    const g = pool[Math.floor(Math.random() * pool.length)];
+    $("hero").innerHTML = `${cover(g, true)}<div><h2>${esc(g.title)}</h2><p>${esc([g.genres.join(", "), g.dev, g.year].filter(Boolean).join(" · "))}</p><button class="go" data-id="${g.id}">View game</button></div>
+      <div class="shots">${g.shots.slice(0, 4).map((s) => `<img alt="" src="${esc(s)}">`).join("")}</div>`;
+  }
+
+  // ---- game page ---------------------------------------------------------
+  const when = (d) => {
+    const [y, m, day] = d.split("-").map(Number);
+    if (!m) return String(y);
+    return new Date(y, m - 1, day || 1).toLocaleDateString("en-GB", { year: "numeric", month: "long", ...(day && { day: "numeric" }) });
+  };
+  const dlg = $("game");
+  function show(id) {
+    const g = byId.get(id);
+    if (!g) { if (dlg.open) dlg.close(); return; }
+    const facts = [
+      ["Genre", g.genre], ["Developer", g.dev], ["Publisher", g.pub], ["Released", g.date && when(g.date)],
+      ["Players", g.playersText], ["Languages", g.langs.join(", ")], ["Features", (g.feats || []).join(", ")],
+      ["Serials", g.serials.join(", ")], ["Also listed as", (g.aka || []).join(", ")],
+    ].filter(([, v]) => v);
+    const shots = g.shots || [];
+    dlg.innerHTML = `<div class="sheet"><div class="side">${cover(g, true)}
+        <div class="lists">${Object.entries(LISTS).map(([k, n]) => `<button data-toggle="${k}" data-game="${g.id}" aria-pressed="${has(k, g.id)}">${n}</button>`).join("")}</div></div>
+      <div><h2>${esc(g.title)}</h2><button class="close" aria-label="Close">×</button>
+        ${shots.length ? `<div class="big"><img alt="Screenshot of ${esc(g.title)}" src="${esc(shots[0])}"></div>
+        <div class="strip">${shots.slice(0, 12).map((s, i) => `<button data-shot="${esc(s)}" aria-pressed="${!i}" aria-label="Screenshot ${i + 1}"><img alt="" loading="lazy" src="${esc(s)}"></button>`).join("")}</div>` : ""}
+        ${g.noUS ? `<p class="note">No US release found under this title, so it may be PAL-only. This is a title match, so a US version with a different name would be missed.</p>` : ""}
+        <dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+        ${g.url ? `<p><a href="${esc(g.url)}" target="_blank" rel="noopener">Read the full entry on PlayStation DataCenter</a></p>` : `<p class="note">PlayStation DataCenter lists this game but has no details page for it yet.</p>`}
+      </div></div>`;
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
+  }
+  const route = () => show(decodeURIComponent(location.hash.slice(1)));
+  const leave = () => { if (location.hash) history.pushState(null, "", location.pathname + location.search); };
+
+  // ---- events ------------------------------------------------------------
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button, a");
+    if (!b) { if (e.target === dlg) dlg.close(); return; }
+    const d = b.dataset;
+    if (d.id) location.hash = d.id;
+    else if (d.toggle) { toggle(d.toggle, d.game); b.setAttribute("aria-pressed", has(d.toggle, d.game)); counts(); }
+    else if (d.shot) {
+      dlg.querySelector(".big img").src = d.shot;
+      for (const x of dlg.querySelectorAll(".strip button")) x.setAttribute("aria-pressed", x === b);
+    } else if (b.matches(".close")) dlg.close();
+    else if ("list" in d) { list = d.list; counts(); apply(); }
+    else if (b.id === "random") location.hash = shown[Math.floor(Math.random() * shown.length)].id;
+    else if (b.id === "clear" || b.id === "home") {
+      e.preventDefault(); $("form").reset();
+      if (b.id === "home") { $("q").value = ""; list = ""; counts(); }
+      apply();
+    }
+  });
+  dlg.addEventListener("close", () => { leave(); if (list) apply(); });
+  addEventListener("hashchange", route);
+  addEventListener("popstate", () => { if (!location.hash && dlg.open) dlg.close(); });
+  $("form").addEventListener("change", apply);
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("sort").addEventListener("change", apply);
+  let timer; $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(apply, 120); });
+  addEventListener("claude:export", (e) => e.detail.setRows("#grid", games.map((g) => ({
+    Title: g.title, Serials: g.serials.join(", "), Genre: g.genre || "", Developer: g.dev || "", Publisher: g.pub || "",
+    Released: g.date || "", Languages: g.langs.join(", "), Lists: Object.keys(LISTS).filter((k) => has(k, g.id)).map((k) => LISTS[k]).join(", "), Link: g.url || "",
+  }))));
+
+  if (matchMedia("(max-width: 860px)").matches) $("filters").open = false;
+  if (DB.generated) $("stamp").textContent = `Data collected ${when(DB.generated)}.`;
+  counts(); apply(); watcher.observe($("more")); route();
+}

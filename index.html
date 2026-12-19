@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PAL PS2 library</title>
+<meta name="claude:search" content="A Steam-style browser for PAL PlayStation 2 games with English support. Search and filter by genre, year, players and features, open a game for screenshots and details, and keep wishlist, owned and played lists. Dark indigo page with a cover grid.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1><a href="#" id="home">PAL PS2 library</a></h1>
+  <input id="q" type="search" placeholder="Search title, serial, developer" aria-label="Search games" autocomplete="off">
+  <nav aria-label="Lists" id="tabs">
+    <button data-list="" aria-pressed="true">All games</button>
+    <button data-list="wish" aria-pressed="false">Wishlist <b></b></button>
+    <button data-list="own" aria-pressed="false">Owned <b></b></button>
+    <button data-list="done" aria-pressed="false">Played <b></b></button>
+  </nav>
+</header>
+
+<section id="hero" aria-label="Featured game" hidden></section>
+
+<main>
+  <details id="filters" open>
+    <summary>Filters</summary>
+    <form id="form">
+      <label>Genre <select id="genre"></select></label>
+      <label>Players <select id="players">
+        <option value="">Any</option><option value="1">Single player only</option>
+        <option value="2">2 or more</option><option value="3">3 or more</option><option value="5">5 or more</option>
+      </select></label>
+      <div class="pair">
+        <label>From <select id="y0"></select></label>
+        <label>To <select id="y1"></select></label>
+      </div>
+      <label>Also in language <select id="lang"></select></label>
+      <label>Publisher <select id="pub"></select></label>
+      <label class="check"><input type="checkbox" id="nous"> No US release found</label>
+      <label class="check"><input type="checkbox" id="full"> Has full details</label>
+      <button type="button" id="clear">Clear filters</button>
+    </form>
+  </details>
+  <section id="results" aria-label="Games">
+    <div class="bar">
+      <p id="count" role="status"></p>
+      <button type="button" id="random">Surprise me</button>
+      <label>Sort <select id="sort">
+        <option value="title">Title</option><option value="new">Newest first</option><option value="old">Oldest first</option>
+      </select></label>
+    </div>
+    <div id="grid"></div>
+    <div id="more"></div>
+  </section>
+</main>
+
+<footer>
+  <p>Game facts and screenshots come from <a href="https://psxdatacenter.com/psx2/pal_list2.html" target="_blank" rel="noopener">PlayStation DataCenter</a>.
+  Covers load from <a href="https://github.com/xlenore/ps2-covers" target="_blank" rel="noopener">xlenore/ps2-covers</a>.
+  Artwork and names belong to their publishers. <span id="stamp"></span></p>
+</footer>
+
+<dialog id="game" aria-label="Game details"></dialog>
+
+<script src="data/games.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

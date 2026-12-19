@@ -1,0 +1,281 @@
+"""Build data/games.js: PAL PS2 games with English support, from PlayStation DataCenter.
+
+    python crawl.py            fetch what is missing, then build
+    python crawl.py --build    rebuild from the cache only, no network
+    python crawl.py --limit 10 fetch at most 10 new game pages
+
+Pages are cached in cache/, so stopping and restarting loses nothing.
+Delete a cached file to fetch it again. Standard library only.
+"""
+import argparse
+import datetime as dt
+import difflib
+import html
+import json
+import re
+import time
+import unicodedata
+import urllib.error
+import urllib.request
+from collections import Counter
+from pathlib import Path
+from urllib.parse import urljoin
+
+BASE = "https://psxdatacenter.com/psx2/"
+DELAY = 1.0  # seconds between requests; it is a volunteer-run site, keep this polite
+ROOT = Path(__file__).resolve().parent
+CACHE = ROOT / "cache"
+OUT = ROOT / "data" / "games.js"
+
+LANGS = {
+    "E": "English", "F": "French", "G": "German", "I": "Italian", "S": "Spanish", "D": "Danish",
+    "DU": "Dutch", "P": "Portuguese", "N": "Norwegian", "NW": "Norwegian", "SW": "Swedish",
+    "R": "Russian", "FI": "Finnish", "FL": "Finnish", "PL": "Polish", "PO": "Polish", "J": "Japanese",
+    "GR": "Greek", "CZ": "Czech", "H": "Hungarian", "HU": "Hungarian", "T": "Turkish", "CR": "Croatian",
+}
+SERIAL = re.compile(r"S[CL][A-Z]{2}-\d{5}")
+MONTHS = {m: i + 1 for i, m in enumerate(
+    "january february march april may june july august september october november december".split())}
+
+
+def fetch(path):
+    """Return a page's bytes from the cache, or download it. Returns (bytes, was_downloaded)."""
+    file = CACHE / path.replace("/", "_")
+    if file.exists():
+        return file.read_bytes(), False
+    for attempt in range(4):
+        try:
+            req = urllib.request.Request(BASE + path, headers={"User-Agent": "Mozilla/5.0 (compatible; pal-ps2-library/1.0)"})
+            with urllib.request.urlopen(req, timeout=40) as r:
+                body = r.read()
+            break
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                body = b""
+                break
+            error = e
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            error = e
+        if attempt == 3:
+            raise error
+        time.sleep(10 * 2 ** attempt)
+    CACHE.mkdir(exist_ok=True)
+    part = file.with_suffix(".part")
+    part.write_bytes(body)
+    part.replace(file)
+    time.sleep(DELAY)
+    return body, True
+
+
+def decode(raw):
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", "replace")
+    if raw[:3] == b"\xef\xbb\xbf":
+        return raw.decode("utf-8-sig", "replace")
+    return raw.decode("cp1252", "replace")
+
+
+def text(fragment):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
+
+
+def rows(page):
+    """Yield (serials, title, language codes, link) from a region list page."""
+    for row in re.findall(r"<tr.*?</tr>", page, re.S | re.I):
+        cells = re.findall(r"<td.*?</td>", row, re.S | re.I)
+        if len(cells) < 4:
+            continue
+        serials = SERIAL.findall(cells[1])
+        if serials:
+            link = re.search(r'href="([^"]+)"', cells[0])
+            # brackets are often mistyped on the site, e.g. "[E)" or "(E)"
+            codes = [c.upper() for c in re.findall(r"[\[(]\s*([A-Za-z]{1,2})\s*(?=[\])])", text(cells[3]))]
+            yield serials, text(cells[2]), codes, link and link.group(1)
+
+
+def key(title):
+    t = unicodedata.normalize("NFD", title).encode("ascii", "ignore").decode().lower()
+    t = re.sub(r"[\[(].*?[\])]", " ", t).replace("&", " and ").replace("'", "")
+    words = [w for w in re.split(r"[^a-z0-9]+", t) if w and w not in ("the", "a", "an")]
+    return " ".join(words)
+
+
+ROMAN = {"ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9", "x": "10"}
+BRANDS = {"disney", "disneys", "pixar", "pixars", "dreamworks", "nickelodeon", "ea", "sports", "tm", "and", "of", "in"}
+
+
+class Titles:
+    """Looks a title up in another list, tolerating naming differences but never a different sequel number."""
+
+    def __init__(self, titles):
+        self.known = {}
+        for t in titles:
+            words = self.words(t)
+            self.known["".join(words)] = (set(words), self.numbers(words), " ".join(words))
+
+    @staticmethod
+    def words(title):
+        ws = ["vs" if w == "versus" else ROMAN.get(w, w) for w in key(title).split()]
+        return [w for w in ws if w not in BRANDS] or ws
+
+    @staticmethod
+    def numbers(words):
+        return sorted(str(int(n)) for w in words for n in re.findall(r"\d+", w))
+
+    def __contains__(self, title):
+        words = self.words(title)
+        if "".join(words) in self.known:
+            return True
+        ws, nums, joined = set(words), self.numbers(words), " ".join(words)
+        for other, other_nums, other_joined in self.known.values():
+            if nums != other_nums:
+                continue
+            small, large = sorted((ws, other), key=len)
+            if len(small) >= 2 and small <= large:
+                return True
+            m = difflib.SequenceMatcher(None, joined, other_joined)
+            if m.real_quick_ratio() > 0.88 and m.quick_ratio() > 0.88 and m.ratio() > 0.88:
+                return True
+        return False
+
+
+def clean(value):
+    value = re.sub(r"\s*\.$", "", value).strip()
+    return "" if value.upper().replace(" ", "") in ("", "N/A", "NONE", "UNKNOWN", "?") else value
+
+
+def parse_date(value):
+    v = value.lower()
+    year = re.search(r"\b(?:19|20)\d\d\b", v)
+    if not year:
+        return None
+    month = next((n for m, n in MONTHS.items() if m[:3] in v), None)
+    if not month:
+        return year.group()
+    day = re.search(r"\b(\d{1,2})\b(?!\d)", v)
+    if day and 1 <= int(day.group(1)) <= 31:
+        return f"{year.group()}-{month:02}-{int(day.group(1)):02}"
+    return f"{year.group()}-{month:02}"
+
+
+def parse_game(page, url):
+    cells = [text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", re.sub(r"<!--.*?-->", "", page, flags=re.S), re.S | re.I)]
+
+    def after(label):
+        for i, c in enumerate(cells[:-1]):
+            if c.upper().startswith(label) and len(c) < 90:
+                return clean(cells[i + 1])
+        return ""
+
+    players = after("NUMBER OF PLAYERS")
+    counts = [int(n) for n in re.findall(r"\d+", players)]
+    yes = lambda label: after(label).lower().startswith("yes")
+    video = after("VIDEO MODES")
+    feats = [name for name, on in (
+        ("60 Hz", re.search(r"60\s*Hz\s*=\s*Yes", video, re.I)),
+        ("Progressive scan", re.search(r"Progressive Scan\s*=\s*Yes", video, re.I)),
+        ("Widescreen", re.search(r"16:9[^=/]*=\s*Yes", video, re.I)),
+        ("Vibration", yes("VIBRATION FUNCTION")),
+        ("Multitap", yes("MULTI-TAP")),
+        ("Online", yes("NETWORK ADAPTOR")),
+    ) if on]
+    shots = re.findall(r'src="([^"]*/screens/[^"]+/ss\d+\.\w+)"', page, re.I)
+    return {
+        "title": after("OFFICIAL TITLE"), "genre": after("GENRE"), "dev": after("DEVELOPER"),
+        "pub": after("PUBLISHER"), "date": parse_date(after("DATE RELEASED")),
+        "playersText": players, "players": max(counts) if counts and max(counts) < 100 else None,
+        "feats": feats, "shots": [urljoin(url, s) for s in dict.fromkeys(shots)],
+    }
+
+
+GENRES = [  # first matching patterns become filter tags; the site's own wording is kept in "genre"
+    ("Shooter", r"shoot|fps|light ?gun"), ("Racing", r"rac(e|ing)|driving"), ("Sports", r"sport|football|soccer|golf|tennis|basket|baseball|hockey|rugby|cricket|snooker|pool|bowling|fishing|skate|snowboard|olympic|athlet|darts|boxing"),
+    ("Fighting", r"fight|wrestl|beat.?em"), ("RPG", r"\brpg|role"), ("Platform", r"platform"),
+    ("Survival horror", r"horror"), ("Stealth", r"stealth"), ("Strategy", r"strateg|tactic"),
+    ("Simulation", r"simulat|\bsim\b|management"), ("Puzzle", r"puzzle"), ("Rhythm and music", r"music|rhythm|danc|karaoke|sing"),
+    ("Party and quiz", r"party|quiz|trivia|mini.?game"), ("Board and card", r"board|card|chess|casino|gambling|poker"),
+    ("Compilation", r"compilation|collection"), ("Adventure", r"adventure"), ("Action", r"action"),
+]
+
+
+def build(entries, us_titles):
+    games, missing, unmatched = {}, 0, Counter()
+    for serials, title, codes, link in entries:
+        info = {}
+        if link:
+            file = CACHE / link.replace("/", "_")
+            page = decode(file.read_bytes()) if file.exists() else ""
+            if page:
+                info = parse_game(page, BASE + link)
+            else:
+                missing += 1
+        name = info.get("title") or (title.title() if title.isupper() else title)
+        name = re.sub(r"\s*-?\s*\[\s*\d+\s*(?:DISCS?|DVDS?|CDS?)\s*\]", "", name, flags=re.I)
+        name = re.sub(r"(?<=[A-Za-z])(['’])S\b", r"\1s", name).strip()
+        tags = [n for n, p in GENRES if re.search(p, info.get("genre", ""), re.I)]
+        if info.get("genre") and not tags:
+            unmatched[info["genre"]] += 1
+        game = {
+            "id": serials[0], "serials": serials, "title": name, "genre": info.get("genre", ""),
+            "genres": tags, "dev": info.get("dev", ""), "pub": info.get("pub", ""), "date": info.get("date"),
+            "players": info.get("players"), "playersText": info.get("playersText", ""),
+            "langs": list(dict.fromkeys(LANGS[c] for c in codes if c in LANGS)),
+            "feats": info.get("feats", []), "shots": info.get("shots", []),
+            "full": bool(info), "url": BASE + link if info else None,
+            "noUS": title not in us_titles and name not in us_titles,
+        }
+        k = key(name) or serials[0]
+        old = games.get(k)
+        if not old:
+            games[k] = game
+            continue
+        # Same title again (re-release or another edition): one tile, all serials.
+        best, other = (game, old) if game["full"] and not old["full"] else (old, game)
+        best["serials"] = list(dict.fromkeys(best["serials"] + other["serials"]))
+        best["langs"] = list(dict.fromkeys(best["langs"] + other["langs"]))
+        best["noUS"] = best["noUS"] and other["noUS"]
+        games[k] = best
+
+    result = sorted(games.values(), key=lambda g: g["title"].lower())
+    OUT.parent.mkdir(exist_ok=True)
+    data = {"generated": dt.date.today().isoformat(), "games": result}
+    OUT.write_text("window.GAMES = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+    n = len(result)
+    print(f"{len(entries)} English PAL releases -> {n} games ({OUT.stat().st_size // 1024} KB)")
+    for label, f in (("full details", "full"), ("genre", "genres"), ("date", "date"), ("players", "players"), ("screenshots", "shots"), ("no US release found", "noUS")):
+        print(f"  {label}: {sum(bool(g[f]) for g in result)}")
+    if missing:
+        print(f"  info pages not fetched or missing on the site: {missing}")
+    if unmatched:
+        print("  genres without a tag:", dict(unmatched.most_common(15)))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--build", action="store_true", help="use the cache only")
+    ap.add_argument("--limit", type=int, default=10**9, help="fetch at most this many new game pages")
+    args = ap.parse_args()
+
+    pal = list(rows(decode(fetch("plist2.html")[0])))
+    us = Titles(t for _, t, _, _ in rows(decode(fetch("ulist2.html")[0])))
+    english = [r for r in pal if "E" in r[2]]
+    blank = sum(not r[2] for r in pal)
+    links = list(dict.fromkeys(r[3] for r in english if r[3]))
+    print(f"{len(pal)} PAL releases, {len(english)} with English, {len(links)} info pages; {blank} skipped with no language listed", flush=True)
+
+    if not args.build:
+        got = 0
+        for i, link in enumerate(links, 1):
+            if got >= args.limit:
+                break
+            try:
+                got += fetch(link)[1]
+            except Exception as e:  # one bad page should not end the run; rerun to retry it
+                print(f"  failed {link}: {e}", flush=True)
+            if i % 50 == 0:
+                print(f"  {i}/{len(links)}", flush=True)
+    build(english, us)
+
+
+if __name__ == "__main__":
+    main()
